@@ -1,0 +1,63 @@
+name: Signed Apple Silicon release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: verify
+    runs-on: xcode-27
+    timeout-minutes: 20
+    environment: release
+    permissions:
+      contents: write
+    env:
+      METALPULSE_PUBLIC_KEY: ${{ vars.METALPULSE_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Build final standalone executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          [[ "$METALPULSE_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]
+          go mod verify
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME -X main.releaseRepo=$GITHUB_REPOSITORY -X main.releasePublicKey=$METALPULSE_PUBLIC_KEY" -o metalpulse-darwin-arm64 ./cmd/metalpulse
+          codesign --verify --strict ./metalpulse-darwin-arm64
+          bash .github/workflows/smoke.sh ./metalpulse-darwin-arm64
+          go build -trimpath -o "$RUNNER_TEMP/metalpulse-sign" ./cmd/metalpulse-sign
+      - name: Sign final bytes and bind their hash to the repository and tag
+        shell: bash
+        env:
+          METALPULSE_SIGNING_SEED: ${{ secrets.METALPULSE_SIGNING_SEED }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/metalpulse-sign"
+      - name: Publish via GitHub Releases only after verification
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/metalpulse-sign" -verify metalpulse-release.json
+          zip -q -X metalpulse-darwin-arm64.zip metalpulse-darwin-arm64
+          shasum -a 256 metalpulse-darwin-arm64 metalpulse-darwin-arm64.zip metalpulse-release.json > SHA256SUMS
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); else flags+=(--latest); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "MetalPulse $GITHUB_REF_NAME" "${flags[@]}" metalpulse-darwin-arm64 metalpulse-darwin-arm64.zip metalpulse-release.json SHA256SUMS

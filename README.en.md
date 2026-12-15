@@ -1,0 +1,24 @@
+# MetalPulse
+
+[简体中文](README.md)
+
+**Monitor your Mac. On any screen.** One Apple Silicon executable serves a browser dashboard, REST endpoints and WebSocket telemetry. No capture, mirroring, injected code, client app or administrator permissions.
+
+```sh
+./metalpulse                     # localhost, port 8765
+./metalpulse --lan auto          # opt-in LAN; requires a unique private interface and pairing
+./metalpulse --pid 12345         # override automatic renderer selection
+./metalpulse --demo             # explicitly simulated data
+```
+
+Visit `/game`, `/system`, `/auto` or `/settings`. The compact layout targets the Xiaomi LX04 and falls back to HTTP polling when WebSocket fails. Raw live game data uses the system `metalperftrace` where present; unsupported metrics remain unavailable. A session without a real per-frame timing source cannot report a valid 1% low. Keep plain HTTP on your trusted LAN. Config uses JSON under your per-user application support directory or an explicit `--config` path.
+
+Update discovery is asynchronous; default installs require an explicit action on the Mac. Trusted builds verify a signed manifest and binary SHA-256 before replacement and preserve the previous version for rollback. A development build without a built-in trusted key cannot install an update.
+
+```sh
+go test -race ./...
+go vet ./...
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o metalpulse ./cmd/metalpulse
+```
+
+[API](docs/api.md) · [Hardware acceptance and benchmarks](docs/acceptance.md) · [Releases](docs/release.md). CI, demo data and cross-compilation are not evidence of M5, D3DMetal/DXMT or LX04 compatibility. See `metalpulse licenses` for third-party notices.

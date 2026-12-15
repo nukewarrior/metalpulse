@@ -1,0 +1,76 @@
+name: Verify MetalPulse
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache: false
+      - name: Vet, race tests and embedded JS syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          go mod verify
+          go vet ./...
+          go test -race -count=1 ./...
+          find internal/dashboard -name '*.js' -print0 | while IFS= read -r -d '' script; do node --check "$script"; done
+      - name: Test the actual HTTP entry point in demo mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/metalpulse" ./cmd/metalpulse
+          bash .github/workflows/smoke.sh "$RUNNER_TEMP/metalpulse"
+          bash scripts/smoke.sh "$RUNNER_TEMP/metalpulse"
+      - name: Probe macOS collector availability (no game or elevated privileges)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sw_vers
+          if command -v metalperftrace; then
+            metalperftrace --help || echo "::notice::metalperftrace help unavailable; live Metal capture is unverified"
+          else
+            echo "::notice::metalperftrace unavailable on this runner"
+          fi
+          go test -count=1 -v -run '^(TestMachCounters|TestAvailableReadOnlySensors)$' ./internal/telemetry
+      - name: Build and verify macOS arm64 update assets with a throwaway key
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          MP_KEY="$(go run ./cmd/metalpulse-sign -generate "$RUNNER_TEMP/demo-seed")"
+          export METALPULSE_PUBLIC_KEY="$MP_KEY"
+          trap 'rm -f "$RUNNER_TEMP/demo-seed"' EXIT
+          CGO_ENABLED=0 go build -trimpath -ldflags "-X main.version=v1.0.0 -X main.releaseRepo=$GITHUB_REPOSITORY -X main.releasePublicKey=$METALPULSE_PUBLIC_KEY" -o metalpulse-darwin-arm64 ./cmd/metalpulse
+          codesign --verify --strict ./metalpulse-darwin-arm64
+          METALPULSE_SIGNING_SEED="$(cat "$RUNNER_TEMP/demo-seed")" go run ./cmd/metalpulse-sign -version v1.0.0
+          go run ./cmd/metalpulse-sign -verify metalpulse-release.json -version v1.0.0
+          bash .github/workflows/smoke.sh ./metalpulse-darwin-arm64
+      - name: Validate dashboard in Chromium
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/mp-ui" --ignore-scripts --no-audit --no-fund --no-save playwright@1.56.1
+          "$RUNNER_TEMP/mp-ui/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/mp-ui/node_modules" node internal/dashboard/tests/browser.cjs

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0e12">
+<title>MetalPulse</title>
+<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css">
+<script defer src="/assets/app.js"></script>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <a class="brand" href="/auto" aria-label="MetalPulse"><img src="/assets/mark.svg" width="30" height="30" alt=""><span>MetalPulse</span></a>
+    <nav aria-label="MetalPulse">
+      <a href="/auto" data-t="auto"></a><a href="/game" data-t="game"></a><a href="/system" data-t="system"></a>
+      <a href="/settings" id="prefs"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><span data-t="settings"></span><i id="notify" hidden></i></a>
+    </nav>
+    <div class="network"><b id="demo" data-t="demo" hidden></b><span class="connection" id="conn" role="status" data-t="connecting"></span><button type="button" id="lang" aria-label="中文 / English">EN</button></div>
+  </header>
+
+  <noscript>MetalPulse 需要 JavaScript。Please enable JavaScript.</noscript>
+  <section class="pair card" id="pair" hidden>
+    <h1 data-t="pairTitle"></h1>
+    <p data-t="pairText"></p>
+    <form id="pairForm">
+      <label for="code" data-t="pairCode"></label>
+      <input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="6" pattern="[0-9]{6}" placeholder="000000">
+      <button class="primary" id="pairButton" data-t="pairButton"></button>
+    </form>
+    <p class="danger" id="pairErr" role="alert"></p>
+  </section>
+
+  <main id="monitor" hidden>
+    <div class="intro">
+      <h1 id="name">MetalPulse</h1><span class="dim" id="source"></span><span id="age"></span>
+    </div>
+    <section id="top">
+      <div class="hero card">
+        <div id="headline">
+          <div id="valueBlock"><strong id="value">—</strong><em id="unit"></em></div>
+          <div id="summary"></div>
+        </div>
+        <div id="times" hidden></div>
+        <div class="legend"><span id="chartName"></span><div class="switch" id="switch"></div></div>
+        <div class="canvas"><canvas id="plot" role="img" aria-label="History"></canvas><span id="empty" data-t="waiting"></span></div>
+        <div class="axis"><span id="span"></span><span data-t="now"></span></div>
+      </div>
+      <div id="cards"></div>
+    </section>
+    <div class="details" id="detail" role="status"></div>
+  </main>
+
+  <main id="settings" hidden>
+    <div class="intro"><h1 data-t="updateTitle"></h1><span id="platform"></span></div>
+    <aside id="lock" data-t="lock" hidden></aside>
+    <div class="columns">
+      <section class="card update">
+        <h2 data-t="versions"></h2>
+        <div class="versions">
+          <div><p data-t="current"></p><strong id="current">—</strong></div>
+          <div><p data-t="latest"></p><strong id="latest">—</strong></div>
+        </div>
+        <p id="lastAction"></p>
+        <p id="updateState" role="status"></p>
+        <div class="buttons"><button type="button" id="check" data-t="check" disabled></button><button class="primary" type="button" id="install" data-t="install" disabled></button></div>
+        <div id="confirm" hidden><p id="question"></p><div class="buttons"><button type="button" id="cancel" data-t="cancel"></button><button type="button" class="primary" id="doInstall" data-t="yes"></button></div></div>
+        <p id="errors" class="danger" role="alert"></p>
+        <h2 data-t="notes"></h2><pre id="notes">—</pre>
+      </section>
+      <section class="card update">
+        <h2 data-t="prefs"></h2>
+        <form id="config">
+          <fieldset id="fields" disabled>
+            <label class="tick"><input id="autoCheck" type="checkbox"><span data-t="autoCheck"></span></label>
+            <label class="tick"><input id="autoDownload" type="checkbox"><span data-t="autoDownload"></span></label>
+            <label for="channel" data-t="channel"></label>
+            <select id="channel"><option value="stable" data-t="stable"></option><option value="preview" data-t="preview"></option></select>
+            <label for="repo" data-t="repo"></label><input id="repo" type="text" required spellcheck="false" autocomplete="off" dir="ltr">
+            <p data-t="advice"></p>
+            <button id="save" data-t="save" disabled></button>
+          </fieldset>
+        </form>
+        <p id="saved" role="status"></p>
+        <div id="pairTools" hidden>
+          <h2 data-t="pairTools"></h2>
+          <div class="buttons"><button type="button" id="rotate" data-t="rotate"></button><button type="button" id="revoke" data-t="revoke"></button></div>
+          <p id="pairStatus" role="status"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer><span id="host">MetalPulse</span><span id="transport"></span></footer>
+</div>
+</body>
+</html>

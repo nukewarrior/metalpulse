@@ -1,0 +1,10 @@
+.DS_Store
+/dist/
+/coverage.out
+*.test
+*.prof
+*.pem
+*.key
+/signing-key*
+/bin/
+/metalpulse
