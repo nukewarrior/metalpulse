@@ -39,8 +39,8 @@ async function main() {
     browser = await chromium.launch({headless:true, executablePath:process.env.MP_CHROMIUM || undefined});
     const failures = [];
     const desktop = await browser.newPage({viewport:{width:1440,height:900}});
-    const touch = await browser.newPage({viewport:{width:534,height:320}});
-    await touch.addInitScript(() => {window.WebSocket = undefined;});
+    const touch = await browser.newPage({viewport:{width:534,height:320},hasTouch:true});
+    await touch.addInitScript(() => {window.WebSocket = undefined;window.ResizeObserver = undefined;});
     for (const p of [desktop,touch]) {
       p.on('pageerror', e => failures.push(e.message));
       p.on('console', m => { if (m.type() === 'error' && /content.security.policy|refused to/i.test(m.text())) failures.push(m.text()); });
@@ -86,10 +86,25 @@ async function main() {
       await desktop.screenshot({path:join(process.env.MP_SCREENSHOTS,'desktop-debug.png'), fullPage:true});
       await touch.screenshot({path:join(process.env.MP_SCREENSHOTS,'lx04-touch.png')});
     }
+    // Enter the new mode through the real toolbar on a touch-only HTTP client.
+    await touch.locator('[data-hud-preset="native"]').tap();
+    const gear = touch.locator('#nativePresetGear');
+    await gear.tap();
+    await touch.locator('#nativePresetDock [data-native-layout="full"]').tap();
+    await touch.locator('body.hud-focus #nativeHudStage[data-layout="full"]').waitFor({state:'visible'});
+    assert.equal(await gear.getAttribute('aria-expanded'),'false');
+    await touch.waitForFunction(()=>parseFloat(document.querySelector('#nativeFps').textContent)>0 &&
+      parseInt(document.querySelector('#nativeSampleCount').textContent,10)>0);
+    assert(await touch.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1 &&
+      document.documentElement.scrollHeight <= innerHeight+1), 'LX04 Native HUD must fit one screen');
+    if(process.env.MP_SCREENSHOTS) await touch.screenshot({path:join(process.env.MP_SCREENSHOTS,'lx04-native.png')});
+    await gear.tap();
+    await touch.touchscreen.tap(8,8);
+    assert(await touch.isHidden('#nativePresetDock'), 'outside tap should dismiss presets');
     await desktop.goto(base+'/settings');
     assert.equal((await fetch(base+'/api/update').then(r=>r.json())).auto_check, false, 'smoke must not enable automatic checks');
     assert.deepEqual(failures, [], 'unexpected browser/CSP errors');
-    console.log('Real binary: overview, MetalHUD preset, WebSocket, HTTP fallback, LX04 width, history and settings passed.');
+    console.log('Real binary: overview, Native HUD touch menu, WebSocket, HTTP fallback, LX04 viewport, history and settings passed.');
   } catch (err) {
     console.error(output);
     throw err;

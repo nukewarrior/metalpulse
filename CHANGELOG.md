@@ -1,5 +1,11 @@
 # MetalPulse 更新记录
 
+## v0.3.0
+
+- 新增 Apple 风格的 Native MetalHUD，铺满工具栏下方。保留原有四种页面模式。
+- 齿轮内可切换 FPS Only、Default、Rich、Full 四档；支持鼠标悬停、触屏点击与键盘。Full 为图表留出更多展示空间。
+- 样式与指标定义参考 [Apple Metal Performance HUD](https://developer.apple.com/documentation/xcode/understanding-metal-performance-hud-metrics)；预设分档参考 [MetalHUDmenu](https://github.com/Jfishin/MetalHUDmenu)。仍使用真实采集源，缺失数据留空，逐帧直方图和帧编号读取已有的可选 HUD 日志，普通采样不冒充逐帧数据。
+
 ## v0.2.0
 
 - 重做内置网页：总览同时展示实时数值、迷你趋势和指标详情，提供深浅主题、紧凑与全屏显示。

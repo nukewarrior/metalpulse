@@ -11,7 +11,7 @@
 ./metalpulse --demo             # explicitly simulated data
 ```
 
-Start with Overview (`/`) or the dedicated MetalHUD (`/game`): HUD Overlay, Gaming, Debug Lab and Touch 800×480. The dashboard also offers `/system`, `/auto` and `/settings`. The compact layout targets the Xiaomi LX04 and falls back to HTTP polling when WebSocket fails. Raw live game data uses the system `metalperftrace` where present; unsupported metrics remain unavailable. A session without a real per-frame timing source cannot report a valid 1% low. Keep plain HTTP on your trusted LAN. Config uses JSON under your per-user application support directory or an explicit `--config` path.
+Start with Overview (`/`) or the dedicated MetalHUD (`/game`): HUD Overlay, Gaming, Debug Lab, Touch 800×480, and a full-area Apple-style Native MetalHUD. Hover, tap, or use the keyboard on the gear to choose FPS Only, Default, Rich, or Full. Native-only metrics that the collector does not expose are not approximated. The dashboard also offers `/system`, `/auto` and `/settings`. The compact layout targets the Xiaomi LX04 and falls back to HTTP polling when WebSocket fails. Raw live game data uses the system `metalperftrace` where present; unsupported metrics remain unavailable. A session without a real per-frame timing source cannot report a valid 1% low. Keep plain HTTP on your trusted LAN. Config uses JSON under your per-user application support directory or an explicit `--config` path.
 
 Update discovery is asynchronous; default installs require an explicit action on the Mac. Trusted builds verify a signed manifest and binary SHA-256 before replacement and preserve the previous version for rollback. A development build without a built-in trusted key cannot install an update.
 

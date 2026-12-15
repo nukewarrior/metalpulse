@@ -29,6 +29,8 @@ Additions in v0.2.0:
 - System can also report `cpu_cores_pct`, `memory_anonymous_bytes`, `memory_wired_bytes`, `memory_compressed_bytes`, swap bytes, host uptime, physical link traffic, and data-volume capacity / block-device I/O. Rate fields suffixed `_bps` are **bytes per second**. Device availability and units are detailed in [telemetry](../internal/telemetry/README.md).
 - Optional fields are omitted when the Mac does not expose them, and per-core/system GPU utilization does not imply game-process utilization. `--demo` is the only mode that supplies synthetic readings.
 
+In v0.3.0, optional game `frame_histogram` contains seven counts from fresh, contiguous per-frame HUD log batches (up to the latest 30 seconds). Bucket upper edges, inclusive, are 8.33, 12.5, 16.67, 20, 25 and 33.33 ms; the last bucket is over 33.33 ms. `frame_number` is the latest frame index in the same log. These are omitted without the existing opt-in log source, or when the source is stale. Demo mode simulates both. The dashboard's sampled FPS and frame-time histories are not per-frame traces.
+
 The archive preserves sample timestamps, omits empty time buckets, and does not persist to disk. With the default history configuration there is room for approximately an hour of archive points; the unparameterized endpoint still returns recent native samples only. A new renderer identity clears game history.
 
 Live reads (game, system, history and open WebSockets) keep sampling active. A status check does not. A disconnected device can retain a valid cookie until expiry or explicit revocation; restarting MetalPulse clears sessions.

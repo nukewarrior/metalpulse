@@ -447,9 +447,22 @@ func (w *frameWindow) add(b frameBatch, t time.Time) {
 		w.batches = w.batches[1:]
 	}
 }
-func (w frameWindow) low(now time.Time) float64 {
+
+// frameHistogram projects milliseconds into fixed upper-inclusive buckets.
+// Only raw per-frame intervals belong here, not trace window averages.
+func frameHistogram(ms []float64) [7]int {
+	bounds := [...]float64{8.33, 12.5, 16.67, 20, 25, 33.33}
+	var bins [7]int
+	for _, value := range ms {
+		i := sort.Search(len(bounds), func(i int) bool { return value <= bounds[i] })
+		bins[i]++
+	}
+	return bins
+}
+
+func (w frameWindow) fresh(now time.Time) []float64 {
 	if len(w.batches) == 0 || now.Sub(w.batches[len(w.batches)-1].stamp) > 3500*time.Millisecond {
-		return 0
+		return nil
 	}
 	var values []float64
 	for _, b := range w.batches {
@@ -457,5 +470,5 @@ func (w frameWindow) low(now time.Time) float64 {
 			values = append(values, b.ms...)
 		}
 	}
-	return low1(values)
+	return values
 }

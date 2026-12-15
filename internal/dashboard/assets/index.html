@@ -110,9 +110,78 @@
           <button class="preset-btn active" data-hud-preset="gaming"><strong>02</strong><span>Gaming</span><small data-t="gaming"></small></button>
           <button class="preset-btn" data-hud-preset="debug"><strong>03</strong><span>Debug Lab</span><small data-t="debug"></small></button>
           <button class="preset-btn" data-hud-preset="touch"><strong>04</strong><span>Touch 800×480</span><small data-t="touch"></small></button>
+          <button class="preset-btn" data-hud-preset="native"><strong>05</strong><span>Native MetalHUD</span><small data-t="native"></small></button>
+        </div>
       </div>
-
-      </div>
+      <section id="nativeHudStage" class="native-hud-stage" data-layout="default" aria-label="Metal Performance HUD" hidden>
+        <div class="native-hud-overlay" id="nativeHudOverlay">
+          <div class="native-hud-titlebar">
+            <div id="nativePresetControl">
+              <button id="nativePresetGear" type="button" aria-controls="nativePresetDock" aria-expanded="false" aria-label="MetalHUD presets">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+                  <path d="M10 2h4l.5 2.8 2.3 1.3 2.7-1 2 3.5-2.2 1.8v3.2l2.2 1.8-2 3.5-2.7-1-2.3 1.3L14 22h-4l-.5-2.8-2.3-1.3-2.7 1-2-3.5 2.2-1.8v-3.2L2.5 8.6l2-3.5 2.7 1 2.3-1.3z"/><circle cx="12" cy="12" r="3.5"/>
+                </svg>
+              </button>
+              <div id="nativePresetDock" role="group" aria-label="MetalHUD presets" hidden>
+                <div class="native-menu-head">HUD PRESETS</div>
+                <button data-native-layout="fpsOnly">FPS Only<small data-t="nativeFPSOnly"></small></button>
+                <button data-native-layout="default">Default<small data-t="nativeDefault"></small></button>
+                <button data-native-layout="rich">Rich<small data-t="nativeRich"></small></button>
+                <button data-native-layout="full">Full<small data-t="nativeFull"></small></button>
+              </div>
+            </div>
+            <span class="native-title">METAL PERFORMANCE HUD</span>
+            <span id="nativeState"></span>
+          </div>
+          <div class="native-device" data-native-group>
+            <strong data-native-metric="device" id="nativeDevice">Metal Device —</strong>
+            <span data-native-metric="rosetta" id="nativeRosetta">Rosetta —</span>
+            <span data-native-metric="client" id="nativeClient">—</span>
+            <span data-native-metric="framenumber" id="nativeFrameNumber">Frame —</span>
+          </div>
+          <div class="native-context" data-native-group>
+            <div data-native-metric="layersize"><span>Layer Size</span><b id="nativeLayerSize">—</b></div>
+            <div data-native-metric="layerscale"><span>Layer Scale / Pixel Format</span><b id="nativeLayerScale">—</b></div>
+            <div data-native-metric="memory"><span>Memory · Metal / App</span><b id="nativeMemory">— / —</b></div>
+            <div data-native-metric="thermal"><span>Thermal State</span><b id="nativeThermal">—</b></div>
+            <div data-native-metric="refreshrate"><span>Refresh Rate</span><b id="nativeRefresh">—</b></div>
+            <div data-native-metric="gamemode"><span>Game Mode</span><b id="nativeGameMode">—</b></div>
+          </div>
+          <div class="native-primary">
+            <div data-native-metric="fps"><span>FPS</span><strong id="nativeFps">—</strong></div>
+            <div data-native-metric="gputime"><span>GPU Time</span><strong id="nativeGpu">—</strong></div>
+            <div data-native-metric="frameinterval"><span>Frame Interval</span><strong id="nativeFrameInterval">—</strong></div>
+            <div data-native-metric="presentdelay"><span>Present Delay</span><strong id="nativePresentDelay">—</strong></div>
+            <div data-native-metric="metalcpu"><span>CPU Time</span><strong id="nativeMetalCpu">—</strong></div>
+            <div data-native-metric="disk"><span>Host I/O</span><strong id="nativeDisk">—</strong></div>
+          </div>
+          <div class="native-hud-viz-grid" data-native-group>
+            <div data-native-metric="frameintervalgraph">
+              <div class="native-plot-head"><span>FRAME INTERVAL · <span class="range-label"></span></span><b id="nativeIntervalNow"></b></div>
+              <div class="native-plot"><canvas id="nativeFrameGraph"></canvas></div>
+            </div>
+            <div data-native-metric="fpsgraph">
+              <div class="native-plot-head"><span>FPS · <span class="range-label"></span></span><b id="nativeFpsNow"></b></div>
+              <div class="native-plot"><canvas id="nativeFpsGraph"></canvas></div>
+            </div>
+            <div data-native-metric="frameintervalhistogram">
+              <div class="native-plot-head"><span>INTERVAL HISTOGRAM · ms</span><b id="nativeSampleCount"></b></div>
+              <div class="native-plot"><canvas id="nativeHistogram" role="img"></canvas><span id="nativeHistogramEmpty" data-t="frameLog"></span></div>
+            </div>
+            <div data-native-metric="gputimeline">
+              <div class="native-plot-head"><span id="nativeTimelineNote" data-t="gpuSamples"></span><b id="nativeGpuNow"></b></div>
+              <div class="native-plot"><canvas id="nativeGpuTimeline"></canvas></div>
+            </div>
+          </div>
+          <div class="native-extras" data-native-group>
+            <div data-native-metric="shaders"><span>Shader Compiler</span><b id="nativeShaders">—</b></div>
+            <div data-native-metric="toplabeledcommandbuffers"><span>Top Labeled Command Buffers</span><b id="nativeCommandBuffers">—</b></div>
+            <div data-native-metric="toplabeledencoders"><span>Top Labeled Encoders</span><b id="nativeEncoders">—</b></div>
+          </div>
+          <div class="native-footer" data-t="nativeData"></div>
+        </div>
+        <div class="native-caption"><span id="nativeSource"></span><b id="nativeStageLayout"></b></div>
+      </section>
       <div class="metal-primary-grid">
         <article class="metal-stat-card fps-hero" role="button" tabindex="0" data-metric="fps">
           <div class="metal-stat-label">REALTIME FPS</div>

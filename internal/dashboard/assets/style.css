@@ -573,12 +573,12 @@ button:disabled,fieldset:disabled input,fieldset:disabled select {cursor:default
   body.hud-focus #metalhud[data-preset="touch"] .metal-heading-actions {width:auto}
   body.hud-focus #metalhud[data-preset="touch"] .metal-section-heading h1 {font-size:16px}
   body.hud-focus #metalhud[data-preset="touch"] .eyebrow {display:none}
-  body.hud-focus #metalhud[data-preset="touch"] .metal-shell {padding:0 1.2vw 1.5vh;border-radius:12px}
+  body.hud-focus #metalhud[data-preset="touch"] .metal-shell {padding:0 1.2vw .9vh;border-radius:12px}
   body.hud-focus #metalhud[data-preset="touch"] .metal-shell-top {flex-direction:row;align-items:center;padding:1.6vh 0}
   body.hud-focus #metalhud[data-preset="touch"] .game-ident {width:75%}
   body.hud-focus #metalhud[data-preset="touch"] .game-meta {width:auto}
-  body.hud-focus #metalhud[data-preset="touch"] .preset-row {padding:1.4vh 0}
-  body.hud-focus #metalhud[data-preset="touch"] .preset-buttons {grid-template-columns:repeat(4,minmax(0,1fr));grid-gap:5px}
+  body.hud-focus #metalhud[data-preset="touch"] .preset-row {padding:.8vh 0}
+  body.hud-focus #metalhud[data-preset="touch"] .preset-buttons {grid-template-columns:repeat(5,minmax(0,1fr));grid-gap:5px}
   body.hud-focus #metalhud[data-preset="touch"] .preset-btn {display:block;text-align:center;min-height:9vh;padding:2px}
   body.hud-focus #metalhud[data-preset="touch"] .preset-btn strong {display:none}
   body.hud-focus #metalhud[data-preset="touch"] .metal-primary-grid,
@@ -609,3 +609,208 @@ button:disabled,fieldset:disabled input,fieldset:disabled select {cursor:default
 .no-flex-gap .metal-stat-value small,.no-flex-gap .metric-unit,.no-flex-gap .live-pill span {margin-left:4px}
 .no-flex-gap .preset-buttons {flex:1 1 auto}
 .gap-probe {display:flex;position:absolute;visibility:hidden;flex-direction:column;gap:1px}
+
+/* Native MetalHUD fills the space below the five view selectors. Do not use
+   :has(), subgrid, or flex gap: the LX04 can run a pre-2019 WebView. */
+.preset-buttons {grid-template-columns:repeat(5,minmax(0,1fr))}
+.preset-btn {min-width:0;grid-template-columns:18px minmax(0,1fr)}
+.native-mode .metal-shell> :not(.preset-row):not(.native-hud-stage) {display:none}
+.native-mode #metalhud .metal-shell {display:flex;flex-direction:column;min-height:0;padding:0;border:none;border-radius:0;background:none;box-shadow:none;overflow:visible}
+.native-mode .preset-row {flex:none;padding:0 0 10px}
+.native-mode .metal-section-heading {align-items:center;flex-direction:row;margin-bottom:10px}
+.native-mode .metal-heading-actions {width:auto}
+.native-mode .metal-section-heading .subheading {display:none}
+.native-mode .preset-buttons {width:100%}
+.native-mode .preset-btn {min-height:36px;grid-template-rows:1fr;align-items:center}
+.native-mode .preset-btn strong {grid-row:1}
+.native-mode .preset-btn small,.native-mode .preset-label small {display:none}
+.native-mode.hud-focus .app {height:100vh;height:100dvh;max-width:none;padding:10px 14px}
+.native-mode.hud-focus #monitor,.native-mode.hud-focus #metalhud {height:100%;min-height:0;display:flex;flex-direction:column}
+.native-mode.hud-focus #metalhud .metal-section-heading {flex:none;margin-bottom:7px}
+.native-mode.hud-focus #metalhud .metal-shell {flex:1 1 0}
+.native-mode.hud-focus #metalhud .eyebrow {display:none}
+.native-mode.hud-focus .native-hud-stage {flex:1 1 0;height:auto;min-height:0}
+.native-hud-stage {
+  --n-line:rgba(218,232,249,.18);--n-label:#adb6c1;--n-pad:10px;
+  display:flex;flex-direction:column;min-width:0;height:76vh;min-height:490px;
+  background:radial-gradient(ellipse at 50% 42%,rgba(72,91,105,.17),transparent 58%),linear-gradient(145deg,#17232d,#0d151d 52%,#18232c);
+  color:#f4f6fa;font:12px/1.25 ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  padding:var(--n-pad) var(--n-pad) 0;color-scheme:dark
+}
+.native-hud-overlay {
+  display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;
+  padding:var(--n-pad) 1.2em;border:1px solid var(--n-line);border-radius:3px;
+  background:rgba(0,0,0,.88);box-shadow:0 8px 30px rgba(0,0,0,.38)
+}
+.native-hud-titlebar {flex:none;display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;grid-gap:1em;padding-bottom:var(--n-pad);border-bottom:1px solid var(--n-line)}
+.native-title {color:#c4ccd5;font-size:.9em;letter-spacing:.12em;font-weight:600}
+#nativeState {color:#f3c477;font-size:.9em}
+#nativeState.native-live {color:#a8d6ae}
+#nativeState:before {content:"";display:inline-block;margin-right:.6em;border-radius:50%;width:.55em;height:.55em;background:currentColor}
+#nativePresetControl {position:relative;z-index:3}
+#nativePresetGear {width:34px;height:34px;padding:6px;display:block;border:1px solid #464c52;border-radius:4px;color:#d6dfe8;background:#171a1d}
+#nativePresetGear svg {width:100%;height:100%}
+#nativePresetGear:hover,#nativePresetGear[aria-expanded=true],#nativePresetGear:focus {color:white;border-color:#8bbbdf;background:#243746}
+#nativePresetDock {position:absolute;left:0;top:100%;width:224px;padding:10px;display:grid;grid-gap:6px;border:1px solid #394550;border-radius:4px;box-shadow:0 12px 30px rgba(0,0,0,.55);background:#070c12;z-index:4}
+.native-menu-head {font-size:10px;color:#c1cad5;letter-spacing:.12em;padding:3px}
+#nativePresetDock button {display:flex;align-items:center;justify-content:space-between;background:#10171e;color:white;border:1px solid #252f39;border-radius:3px;padding:0 8px;font:600 12px -apple-system,BlinkMacSystemFont,sans-serif;min-height:40px}
+#nativePresetDock button small {color:#afbbc7;font-size:10px;font-weight:400}
+#nativePresetDock button:hover,#nativePresetDock button:focus {border-color:#8293a2;background:#17222c}
+#nativePresetDock [aria-pressed=true] {border-color:#8dbadf;background:#1a2c3b;box-shadow:inset 2px 0 #a9d1f2}
+.native-device {display:flex;flex:none;align-items:center;padding:var(--n-pad) 0;border-bottom:1px solid var(--n-line);color:var(--n-label)}
+.native-device strong {color:white}
+.native-device>* {margin-right:1.8em}
+.native-device>*:last-child {margin:0 0 0 auto}
+.native-device>*,.native-caption>*,.native-title,.native-context b,.native-primary strong,.native-extras span,.native-plot-head>span {
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0
+}
+.native-device #nativeClient {flex:1}
+.native-context,.native-primary,.native-extras {
+  flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:.62em 2.2em;
+  padding:var(--n-pad) 0;color:var(--n-label);border-bottom:1px solid var(--n-line)
+}
+.native-context>div,.native-primary>div,.native-plot-head {display:flex;align-items:baseline;justify-content:space-between;min-width:0}
+.native-context b,.native-primary strong,.native-plot-head b,.native-extras b {font-weight:500;color:#f4f6fa}
+.native-context b,.native-primary strong,.native-plot-head b {margin-left:.45em}
+.native-context span,.native-primary span {white-space:nowrap}
+.native-primary {align-items:baseline}
+.native-primary strong {font-size:1.25em}
+.native-primary #nativeFps {font-weight:600;font-size:2em}
+.native-primary #nativeDisk {font-size:1em}
+.native-hud-viz-grid {display:grid;flex:1 1 0;min-height:0;grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr));grid-gap:var(--n-pad);padding-top:var(--n-pad)}
+.native-hud-viz-grid>div {display:flex;flex-direction:column;min-height:0;min-width:0;padding:.6em .7em;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.018)}
+.native-plot-head {flex:none;margin-bottom:.4em;color:var(--n-label);font-size:.92em;letter-spacing:.045em}
+.native-plot-head b {white-space:nowrap}
+.native-plot {flex:1 1 0;min-height:0;position:relative}
+.native-plot canvas {position:absolute;top:0;left:0;width:100%;height:100%}
+#nativeHistogramEmpty {position:absolute;left:0;top:50%;transform:translateY(-50%);width:100%;text-align:center;color:var(--n-label)}
+.native-extras {border:none;padding-bottom:0}
+.native-extras>div {min-width:0;display:flex;flex-direction:column}
+.native-extras b {margin-top:.3em}
+.native-footer {flex:none;color:#919eac;padding-top:.65em;border-top:1px solid var(--n-line);margin-top:var(--n-pad);font-size:.88em}
+.native-caption {display:flex;flex:none;align-items:center;justify-content:space-between;color:#b3c1ce;font-size:.9em;letter-spacing:.06em;height:2.4em;padding:0 .25em}
+.native-caption b {flex:none;margin-left:.65em;font-weight:500;color:#d4dfeb}
+[data-layout="default"] .native-hud-viz-grid {grid-template:minmax(0,1fr)/minmax(0,1fr)}
+[data-layout="rich"] .native-primary {flex:1 1 0;align-content:center;grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-layout="rich"] .native-primary>div {padding:1em 0;border-bottom:1px solid var(--n-line)}
+[data-layout="rich"] .native-primary strong,[data-layout="rich"] .native-primary #nativeFps {font-size:3vw;font-weight:500}
+[data-layout="rich"] .native-context {grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-layout="rich"] .native-extras {grid-template-columns:1fr}
+[data-layout="fpsOnly"] .native-footer {display:none}
+[data-layout="fpsOnly"] .native-primary {display:flex;flex:1 1 0;align-items:center;justify-content:center;border:none;padding:0}
+[data-layout="fpsOnly"] .native-primary>div {flex-direction:column;align-items:center}
+[data-layout="fpsOnly"] .native-primary span {font-size:1.6em;letter-spacing:.16em}
+[data-layout="fpsOnly"] .native-primary #nativeFps {margin:0;font-size:16vmin;line-height:1.25;letter-spacing:-.04em}
+@media(min-width:1800px) and (min-height:960px){
+  .native-hud-stage {font-size:16px;--n-pad:14px}
+}
+@media(min-width:2800px) and (min-height:1400px){
+  .native-hud-stage {font-size:22px;--n-pad:20px}
+}
+@media(max-width:1100px){
+  .native-hud-stage {font-size:11px;--n-pad:8px}
+  .native-primary,.native-context,.native-extras {grid-column-gap:1.2em}
+}
+@media(max-width:960px){
+  .preset-btn,.preset-btn[data-hud-preset] {padding:6px 5px;grid-template-columns:minmax(0,1fr);text-align:center}
+  .preset-btn strong {display:none}
+  .native-hud-stage {font-size:10px;--n-pad:6px}
+  .native-primary #nativeDisk {font-size:.91em}
+}
+@media(max-width:720px){
+  .preset-buttons {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .preset-btn[data-hud-preset="native"] {grid-column:1/-1}
+  .native-mode .preset-buttons {grid-template-columns:repeat(5,minmax(0,1fr));grid-gap:4px}
+  .native-mode .preset-btn {grid-column:auto;font-size:10px;padding:3px}
+  .native-mode .preset-btn>span {font-size:10px}
+  .native-mode .metal-section-heading h1 {font-size:17px}
+  .native-mode .eyebrow {display:none}
+  .native-mode .metal-section-heading {grid-gap:4px}
+  .native-mode .metal-heading-actions {grid-gap:4px}
+  .native-mode #hudFeed {font-size:9px;padding:6px;letter-spacing:0}
+  .native-mode.hud-focus .app {padding:6px}
+  .native-hud-stage {font-size:10px;--n-pad:6px}
+  .native-context,.native-primary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .native-primary #nativeDisk {font-size:.88em}
+  .native-device>* {margin-right:.8em}
+  .native-hud-overlay {padding:var(--n-pad)}
+  .native-plot-head {letter-spacing:0}
+  .native-hud-titlebar {grid-gap:.6em}
+  .native-footer {display:none}
+}
+@media(max-width:560px) and (orientation:portrait){
+  .native-context>div,.native-primary>div {display:block;min-width:0}
+  .native-primary [data-native-metric="fps"] {display:flex}
+  .native-context b,.native-primary strong {display:block;margin:.2em 0 0}
+  .native-context span,.native-primary span,.native-extras span {white-space:normal}
+  .native-device #nativeClient {display:none}
+  .native-device {font-size:.9em}
+  .native-primary #nativeFps {font-size:1.6em}
+  [data-layout="rich"] .native-primary strong,[data-layout="rich"] .native-primary #nativeFps {font-size:5.5vw}
+  [data-layout="rich"] .native-primary [data-native-metric="fps"] {display:block}
+  .native-hud-viz-grid {grid-template:repeat(4,minmax(0,1fr))/minmax(0,1fr)}
+  .native-hud-viz-grid>div {padding:.3em .5em}
+  .native-plot-head {margin-bottom:.15em}
+  .native-title {letter-spacing:.03em}
+  .native-mode #metalhud .metal-section-heading h1 {font-size:15px}
+}
+@media(max-height:720px){
+  .native-hud-stage {--n-pad:6px;font-size:10px}
+  .native-footer {display:none}
+  .native-mode.hud-focus .app {padding:6px 9px}
+  .native-mode .preset-row {padding:0 0 6px}
+  .native-context,.native-primary,.native-extras {grid-gap:.4em 1.3em}
+}
+@media(max-height:540px) and (orientation:landscape){
+  .native-mode.hud-focus .app {padding:4px 6px}
+  .native-mode.hud-focus #metalhud .metal-section-heading {margin:0 0 4px}
+  .native-mode.hud-focus #metalhud .metal-section-heading h1 {font-size:16px}
+  .native-mode .preset-row {padding:0 0 4px}
+  .native-mode #metalhud .preset-buttons {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .native-mode #metalhud .preset-btn,body.hud-focus #metalhud[data-preset="touch"] .preset-btn {min-height:28px;grid-column:auto;padding:2px}
+  .native-mode #hudFocusBtn,.native-mode #hudFeed {height:28px}
+  .native-hud-stage {--n-pad:4px;font-size:10px}
+  .native-context,.native-primary,.native-extras {grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:.28em 1em}
+  .native-extras>div {flex-direction:row;justify-content:space-between}
+  .native-extras b {margin:0 0 0 .3em}
+  .native-hud-viz-grid>div {padding:.3em .5em}
+  .native-caption {height:1.9em}
+  #nativePresetGear {height:30px;width:30px;padding:5px}
+  .native-plot-head {margin-bottom:.2em}
+  .native-primary #nativeFps {font-size:1.55em}
+}
+@media(max-height:400px) and (orientation:landscape),(max-width:660px) and (orientation:landscape){
+  .native-hud-stage {--n-pad:3px;font-size:9px}
+  .native-hud-overlay {padding:3px 6px}
+  .native-primary strong {font-size:1.1em}
+  .native-plot-head {font-size:8px}
+  .native-context,.native-primary,.native-extras {grid-gap:2px 10px}
+  .native-mode #metalhud .preset-btn>span,body.hud-focus #metalhud[data-preset="touch"] .preset-btn>span {font-size:10px}
+  .native-primary #nativeDisk {font-size:8px;letter-spacing:-.025em}
+  .native-context {font-size:8px}
+  #nativePresetDock {grid-gap:3px;padding:5px}
+  #nativePresetDock button {min-height:32px}
+  .native-menu-head {display:none}
+  .native-hud-viz-grid>div {padding:2px 4px}
+  .native-caption {height:1.65em}
+  .native-title {font-size:9px}
+}
+
+@media(max-width:360px) and (max-height:640px){
+  .native-context,.native-primary,.native-extras {grid-gap:2px 8px}
+  .native-hud-stage {--n-pad:4px;font-size:9px}
+  .native-plot-head {margin-bottom:0}
+  .native-mode #hudFocusBtn,.native-mode #hudFeed {height:28px}
+  .native-mode #metalhud .preset-btn {min-height:30px;padding:1px}
+}
+
+@media(max-height:540px) and (orientation:portrait){
+  .native-hud-stage {--n-pad:3px;font-size:9px}
+  .native-hud-stage[data-layout="full"] .native-hud-viz-grid {grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
+  .native-plot-head {letter-spacing:0;font-size:8px}
+  .native-hud-viz-grid>div {padding:2px}
+  .native-hud-stage[data-layout="full"] .native-primary>div {display:flex}
+  .native-hud-stage[data-layout="full"] .native-primary strong {font-size:1em}
+  .native-context>div {display:flex}
+  .native-context span {font-size:8px}
+}

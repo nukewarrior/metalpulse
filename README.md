@@ -15,7 +15,7 @@ chmod +x ./metalpulse
 ./metalpulse
 ```
 
-打开 [总览](http://127.0.0.1:8765/)。桌面一屏看当前值和趋势；点击指标进入详情。打开 [MetalHUD](http://127.0.0.1:8765/game) 可选择 HUD Overlay（原生叠加风格）、Gaming（游戏指标和趋势）、Debug Lab（采集到的调试计数）或 Touch 800×480（小屏专注模式）。`/system` 看硬件，`/auto` 在游戏与时钟/硬件之间切换，`/settings` 管理更新。命令行 `--help` 列出选项；`version` 和 `licenses` 分别显示版本和第三方许可。
+打开 [总览](http://127.0.0.1:8765/)。桌面一屏看当前值和趋势；点击指标进入详情。打开 [MetalHUD](http://127.0.0.1:8765/game) 可选择 HUD Overlay（精简叠加）、Gaming（游戏指标和趋势）、Debug Lab（采集到的调试计数）、Touch 800×480（小屏专注模式）或 Native MetalHUD（Apple 风格的全区域 HUD）。Native 内的齿轮支持悬停、点击和键盘操作，在 FPS Only、Default、Rich、Full 四档间切换；未采集到的原生指标不会用近似值冒充。`/system` 看硬件，`/auto` 在游戏与时钟/硬件之间切换，`/settings` 管理更新。命令行 `--help` 列出选项；`version` 和 `licenses` 分别显示版本和第三方许可。
 
 局域网需要显式开启。终端会显示可用地址；如果只有一个候选接口可用 `auto`：
 

@@ -4,6 +4,76 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
+async function nativeHUD(page) {
+  await page.click('[data-hud-preset="native"]');
+  const gear = page.locator('#nativePresetGear'), dock = page.locator('#nativePresetDock');
+  const stage = page.locator('#nativeHudStage');
+  assert.equal(await stage.getAttribute('data-layout'), 'default');
+  assert.ok(await page.isVisible('body.hud-focus #nativeHudStage'));
+  assert.ok(await page.isHidden('.metal-primary-grid'));
+  assert.equal(await stage.locator('img').count(), 0, 'game names must render as text');
+  assert.equal(parseFloat(await page.textContent('#nativeFps')), 80);
+  assert.equal(parseFloat(await page.textContent('#nativeGpu')), 9.75);
+  assert.equal(parseFloat(await page.textContent('#nativeFrameInterval')), 12.5);
+
+  await gear.hover();
+  await dock.waitFor({state:'visible'});
+  assert.equal(await gear.getAttribute('aria-expanded'), 'true');
+  assert.equal(await dock.locator('[data-native-layout]').count(), 4);
+  await page.mouse.move(1,1);
+  await dock.waitFor({state:'hidden'});
+  await gear.hover();
+  await dock.waitFor({state:'visible'});
+  await page.keyboard.press('Escape');
+  assert.ok(await dock.isHidden() && await stage.isVisible());
+  assert.ok(await page.isHidden('#overview'), 'first Escape should dismiss only the gear menu');
+  await page.mouse.move(1,1);
+  await gear.press('Enter');
+  await dock.waitFor({state:'visible'});
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Enter');
+  assert.equal(await stage.locator('[data-native-metric]:visible').count(), 1);
+  assert.ok(await page.isVisible('#nativeFps') && await page.isHidden('#nativeGpu'));
+  assert.equal(await gear.getAttribute('aria-expanded'), 'false');
+
+  for (const layout of ['default','rich','full']) {
+    await gear.hover();
+    const option = dock.locator('[data-native-layout="'+layout+'"]');
+    await option.click();
+    assert.equal(await stage.getAttribute('data-layout'), layout);
+    assert.equal(await option.getAttribute('aria-pressed'), 'true');
+    assert.ok(await dock.isHidden());
+    assert.ok(await page.isVisible('#nativeGpu'));
+    assert.equal(await page.isVisible('#nativeShaders'), layout !== 'default');
+    assert.equal(await stage.locator('[data-native-metric]:visible').count(), {default:9,rich:5,full:23}[layout]);
+  }
+  // A snapshot average is not a per-frame distribution.
+  assert.equal(await page.textContent('#nativeSampleCount'), '—');
+  assert.ok(await page.isVisible('#nativeHistogramEmpty'));
+  assert.equal(await page.textContent('#nativeMemory'), '— / —', 'system memory is not app or Metal memory');
+  assert.equal(await page.textContent('#nativeMetalCpu'), '—');
+  assert.match(await page.textContent('#nativeTimelineNote'), /采样/);
+  for (const [width,height] of [[1440,900],[800,480],[534,320],[375,812]]) {
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
+    const bounds = await stage.evaluate(el => {
+      const r = el.getBoundingClientRect();
+      const clipped = [...document.querySelectorAll('[data-native-metric], #nativePresetGear, #nativeHudStage canvas, [data-hud-preset]')]
+        .filter(node => {
+          const b = node.getBoundingClientRect();
+          return b.width && b.height && (b.left < -1 || b.top < -1 || b.right > innerWidth+1 || b.bottom > innerHeight+1);
+        }).map(node => node.id || node.dataset.nativeMetric || node.dataset.hudPreset);
+      return {width:r.width, bottom:r.bottom, clipped, sw:document.documentElement.scrollWidth, sh:document.documentElement.scrollHeight};
+    });
+    const diag = JSON.stringify({width,height,bounds});
+    assert.ok(bounds.sw <= width+1 && bounds.sh <= height+1, diag);
+    assert.ok(bounds.width >= width*0.85 && bounds.bottom >= height*0.90, diag);
+    assert.deepEqual(bounds.clipped, [], diag);
+    if(process.env.MP_SCREENSHOTS) await page.screenshot({path:path.join(process.env.MP_SCREENSHOTS,'native-full-'+width+'.png')});
+  }
+  await page.setViewportSize({width:1440,height:900});
+}
+
 async function test(browser) {
   const page = await browser.newPage({ locale: 'zh-CN' });
   page.setDefaultTimeout(5000);
@@ -11,13 +81,14 @@ async function test(browser) {
   page.on('console', m => {if(m.type()==='error'&&/content.security.policy|refused to/i.test(m.text()))errors.push(m.text());});
   page.on('pageerror', error => errors.push(error.toString()));
   let demo = true, admin = true, paired = false, idle = false, configured, installCount = 0;
+  let histogram;
   const release = { current: 'v0.1.0', latest: 'v0.2.0', channel: 'stable', source: 'test/repo', verified_updates: true,
     notes: '<img src=x onerror=alert(1)>', state: 'available', auto_check: true, auto_download: false };
   function samples(seconds = 0) {
     const at = new Date(Date.now() - seconds*1000).toISOString();
     return {
       game: idle ? {active:false,at} : {at,active:true,name:'<img src=x onerror=alert(1)>',backend:'Metal',layer:'Display',hud:{presented_frames:77,gpu_total_ms:19,interval_min_ms:8},runtime_seconds:123,pid:23,width:1920,height:1080,
-        fps:80-seconds,avg_fps:75,frame_ms:12.5,gpu_ms:9.75,detail:'Synthetic, not real'},
+        fps:80-seconds,avg_fps:75,frame_ms:12.5,gpu_ms:9.75,frame_histogram:histogram,detail:'Synthetic, not real'},
       system: { at,cpu_pct:54,cpu_cores_pct:[0,54],network_rx_bps:1600000,disk_write_bps:0, gpu_pct:80, memory_used_bytes:11408506880, memory_total_bytes:17179869184,
         cpu_temp_c:69,cpu_w:15,cpu_mhz:3500,gpu_temp_c:73,gpu_w:19,gpu_mhz:1200,fan_rpm:2100,system_w:38 }
     };
@@ -92,6 +163,10 @@ async function test(browser) {
     assert.equal(await page.getAttribute('#metalhud','data-preset'),name);
     assert.equal(await page.isVisible('#debugFields'),name==='debug');
     assert.equal(await page.isVisible('#metalFpsChart'),name==='gaming'||name==='debug');
+    if (name==='touch') {
+      assert.ok(await page.isHidden('#overview'));
+      await page.click('#hudFocusBtn');
+    }
   }
   assert.equal(await page.textContent('#debug_layer'),'Display');
   assert.equal(await page.textContent('#debug_gpu_total_ms'),'19.00 ms');
@@ -123,6 +198,21 @@ async function test(browser) {
   idle=false;
   await page.waitForSelector('#monitor.game');
   demo=false;
+  await go('game');
+  await page.waitForFunction(()=>document.querySelector('#metalFps').textContent==='80.0');
+  await nativeHUD(page);
+  histogram=[0,3,4,12,2,0,1];
+  await page.waitForFunction(()=>parseInt(document.querySelector('#nativeSampleCount').textContent,10)===22);
+  assert.ok(await page.isHidden('#nativeHistogramEmpty'));
+  for (const id of ['nativeFrameGraph','nativeFpsGraph','nativeHistogram','nativeGpuTimeline']) {
+    assert.ok(await page.isVisible('#'+id), id+' should have space in Full');
+  }
+  idle=true;
+  await page.waitForFunction(()=>document.querySelector('#nativeFps').textContent.trim()==='—');
+  assert.ok(await page.isVisible('#nativeHistogramEmpty'));
+  await page.click('[data-hud-preset="gaming"]');
+  assert.ok(await page.isHidden('#nativeHudStage') && await page.isVisible('#metalFpsChart'));
+  idle=false;
   await go('system');
   await page.waitForSelector('#monitor.system');
   assert.ok(await page.isHidden('#metalhud'));

@@ -111,6 +111,7 @@ func demo(ctx context.Context, emit sink) {
 				"pid": 100, "name": "MetalPulse Demo", "backend": "Metal", "layer": "demo",
 				"width": 1920, "height": 1080, "fps": round(fps), "avg_fps": avg.add(fps, 1),
 				"low1_fps": low1(trace), "gpu_ms": round(gpu), "cpu_ms": round(cpu),
+				"frame_histogram": frameHistogram(trace), "frame_number": i*len(trace) + len(trace) - 1,
 				"frame_ms": round(frame), "runtime_seconds": i % 60,
 				"hud": fields{
 					"active_seconds": 1, "presented_frames": count,
@@ -343,7 +344,16 @@ func runGame(ctx context.Context, cfg Config, emit sink) {
 				problem = ""
 			}
 			if id != "" && cfg.FrameLog != "" {
-				if n := window.low(now); n > 0 {
+				intervals := window.fresh(now)
+				if len(intervals) > 0 {
+					status["frame_histogram"] = frameHistogram(intervals)
+					last := window.batches[len(window.batches)-1]
+					// Keep the numeric frame index exact in JavaScript clients.
+					if number := last.start + uint64(len(last.ms)-1); number < 1<<53 {
+						status["frame_number"] = number
+					}
+				}
+				if n := low1(intervals); n > 0 {
 					status["low1_fps"] = n
 					status["low1_source"] = "HUD"
 				} else {

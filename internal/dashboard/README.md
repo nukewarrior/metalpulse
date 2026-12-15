@@ -18,8 +18,11 @@ session cookie on the server response.
   or estimated 1% lows. A PID/layer or renderer session change clears game history.
 - `/auto` shows the clock on standby and uses Touch in small landscape viewports
   during gameplay. `/game` puts MetalHUD first; `/system` omits game telemetry.
-  Pick HUD Overlay, Gaming, Debug Lab or Touch, or enter HUD focus. Clicking
-  a metric shows min, peak and sample mean over the selected time range.
+  Pick HUD Overlay, Gaming, Debug Lab, Touch, or Native. Native occupies
+  the full region below the toolbar and has its own gear menu for FPS Only,
+  Default, Rich and Full. The per-frame histogram uses optional HUD log
+  samples; history plots use timed samples and are not per-encoder timelines.
+  Clicking an ordinary metric shows min, peak and sample mean over the selected range.
 - `/ws` sends snapshots containing the latest game and system objects.
   Absent WebSocket or a silent socket falls back to sequential requests to
   `/api/game` and `/api/system`. Server time via HTTP Date offsets display

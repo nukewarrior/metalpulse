@@ -112,14 +112,14 @@ func TestHUDWindow(t *testing.T) {
 		t.Fatal("HUD input rejected")
 	}
 	w.add(b, now)
-	if got := w.low(now); got != 25 {
+	if got := low1(w.fresh(now)); got != 25 {
 		t.Fatal(got)
 	}
-	if w.low(now.Add(4*time.Second)) != 0 {
+	if len(w.fresh(now.Add(4*time.Second))) != 0 {
 		t.Fatal("kept stale frames")
 	}
 	w.add(frameBatch{start: 150, ms: []float64{10}}, now.Add(time.Second))
-	if w.low(now.Add(time.Second)) != 0 {
+	if low1(w.fresh(now.Add(time.Second))) != 0 {
 		t.Fatal("failed to reset on gap")
 	}
 }
@@ -262,5 +262,12 @@ func TestMissingBackendAndDuplicateLayer(t *testing.T) {
 	rows := parseTrace([]byte(strings.Replace(sample, "\"badge\"", "19", 1)), cfg)
 	if len(rows) != 2 || rows[0].id == rows[1].id {
 		t.Fatal(rows)
+	}
+}
+
+func TestFrameHistogram(t *testing.T) {
+	got := frameHistogram([]float64{8.33, 8.34, 12.5, 16.67, 20, 25, 33.33, 33.34, 60000})
+	if want := ([7]int{1, 2, 1, 1, 1, 1, 2}); got != want {
+		t.Fatalf("histogram = %v, want %v", got, want)
 	}
 }

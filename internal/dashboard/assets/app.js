@@ -45,7 +45,9 @@
   };
   Object.assign(langs.zh, {
     focus:'专注显示', exit:'退出专注', backend:'渲染后端', resolution:'渲染分辨率', density:'切换 HUD 信息密度',
-    overlay:'原生叠加风格', gaming:'游戏监控', debug:'深度调试', touch:'小屏触控', avg_fps:'平均帧率', low1_fps:'低帧表现', cpu_ms:'CPU 耗时',
+    native:'Apple 原生样式', nativeMenu:'MetalHUD 预设', nativeFPSOnly:'只显示帧率', nativeDefault:'默认信息', nativeRich:'性能与着色器', nativeFull:'完整诊断',
+    frameLog:'无逐帧日志数据', gpuSamples:'GPU TIME · 采样值', nativeData:'— 表示无读数 · 折线为采样均值，不是逐帧或编码器时间线',
+    overlay:'精简叠加风格', gaming:'游戏监控', debug:'深度调试', touch:'小屏触控', avg_fps:'平均帧率', low1_fps:'低帧表现', cpu_ms:'CPU 耗时',
     missing:'仅显示采集器提供的数据。破折号表示暂无读数；CPU 和 GPU 使用率为整机数据。', timeline:'处理器负载与帧率趋势', thermal:'温度与散热状态',
     uptime:'开机时长', total:'交换区总量', network:'活跃网络接口的总吞吐量', sensorNote:'所选时间范围内的采样值', allSensors:'全部传感器 ↗', less:'收起',
     network_rx_bps:'网络接收', network_tx_bps:'网络发送', disk_read_bps:'磁盘读取', disk_write_bps:'磁盘写入', unknown:'暂无读数', cores:'核',
@@ -53,7 +55,9 @@
   });
   Object.assign(langs.en, {
     focus:'HUD focus', exit:'Exit focus', backend:'Renderer', resolution:'Resolution', density:'HUD density',
-    overlay:'Native style', gaming:'Game monitor', debug:'In-depth telemetry', touch:'Small displays', avg_fps:'Average FPS', low1_fps:'1% low', cpu_ms:'CPU time',
+    native:'Apple HUD style', nativeMenu:'MetalHUD presets', nativeFPSOnly:'Frame rate', nativeDefault:'Standard HUD', nativeRich:'Performance & shaders', nativeFull:'Diagnostics',
+    frameLog:'No per-frame log data', gpuSamples:'GPU TIME · SAMPLES', nativeData:'— Unavailable · Plots show sampled averages, not individual frames or encoder timings',
+    overlay:'Lightweight overlay', gaming:'Game monitor', debug:'In-depth telemetry', touch:'Small displays', avg_fps:'Average FPS', low1_fps:'1% low', cpu_ms:'CPU time',
     missing:'Only reported metrics are shown. Dashes indicate unavailable readings. CPU and GPU usage are system-wide.', timeline:'Processor load and frame rate', thermal:'Temperature and cooling',
     uptime:'System uptime', total:'Swap total', network:'Active network interfaces', sensorNote:'Samples in selected range', allSensors:'ALL SENSORS ↗', less:'SHOW LESS',
     network_rx_bps:'Network in', network_tx_bps:'Network out', disk_read_bps:'Disk read', disk_write_bps:'Disk write', unknown:'No reading', cores:'cores',
@@ -286,7 +290,129 @@
       b.dataset.seconds=n;b.onclick=function(){changeRange(n);};el(box).appendChild(b);
     });
   }
+  // Layout only: switching presets never changes the Mac's capture settings.
+  var nativeLayouts={
+    fpsOnly:['fps'],
+    default:['device','rosetta','layersize','memory','gamemode','fps','gputime','frameinterval','frameintervalgraph'],
+    rich:['fps','gputime','memory','thermal','shaders'],
+    full:null
+  };
+  var nativeLayout='default',nativePinned=false;
+  function nativeMenu(open,pin){
+    nativePinned=!!(open&&pin);
+    show('nativePresetDock',open);
+    el('nativePresetGear').setAttribute('aria-expanded',String(open));
+  }
+  function selectNative(layout){
+    nativeLayout=layout;
+    var fields=nativeLayouts[layout];
+    el('nativeHudStage').dataset.layout=layout;
+    each('[data-native-metric]',function(x){x.hidden=fields!==null&&fields.indexOf(x.dataset.nativeMetric)<0;});
+    each('[data-native-group]',function(x){x.hidden=!x.querySelector('[data-native-metric]:not([hidden])');});
+    each('[data-native-layout]',function(x){
+      var active=x.dataset.nativeLayout===layout;
+      x.setAttribute('aria-pressed',String(active));
+      if(active)set('nativeStageLayout',x.firstChild.textContent.toUpperCase());
+    });
+    nativeMenu(false);
+  }
+  function initNative(){
+    selectNative(nativeLayout);
+    var control=el('nativePresetControl'),gear=el('nativePresetGear'),dock=el('nativePresetDock');
+    gear.setAttribute('aria-label',t.nativeMenu);
+    dock.setAttribute('aria-label',t.nativeMenu);
+    // Ignore compatibility mouse events synthesized by taps on touch screens.
+    control.addEventListener('pointerenter',function(e){
+      if(e.pointerType==='mouse'&&!nativePinned)nativeMenu(true,false);
+    });
+    control.addEventListener('pointerleave',function(e){
+      if(e.pointerType==='mouse'&&!nativePinned&&!dock.contains(document.activeElement))nativeMenu(false);
+    });
+    gear.onclick=function(e){
+      if(nativePinned){nativeMenu(false);return;}
+      nativeMenu(true,true);
+      if(e.detail===0)dock.querySelector('[aria-pressed="true"]').focus();
+    };
+    document.addEventListener('click',function(e){if(!dock.hidden&&!control.contains(e.target))nativeMenu(false);});
+    document.addEventListener('focusin',function(e){if(!dock.hidden&&!control.contains(e.target))nativeMenu(false);});
+    control.addEventListener('keydown',function(e){
+      if(e.key!=='ArrowDown'&&e.key!=='ArrowUp'&&e.key!=='Home'&&e.key!=='End')return;
+      e.preventDefault();nativeMenu(true,true);
+      var choices=dock.querySelectorAll('button'),n=choices.length,i=Array.prototype.indexOf.call(choices,e.target);
+      if(e.key==='Home')i=0;
+      else if(e.key==='End')i=n-1;
+      else if(i<0)i=e.key==='ArrowDown'?0:n-1;
+      else i=(i+(e.key==='ArrowDown'?1:-1)+n)%n;
+      choices[i].focus();
+    });
+    each('[data-native-layout]',function(b){
+      b.onclick=function(){selectNative(b.dataset.nativeLayout);gear.focus();render();};
+    });
+  }
+  // Only use counts from the optional per-frame HUD log. Never bin averages.
+  function nativeHistogram(bins){
+    var c=el('nativeHistogram'),count=0;
+    var ok=Array.isArray(bins)&&bins.length===7&&bins.every(function(n){
+      if(!Number.isSafeInteger(n)||n<0)return false;
+      count+=n;return true;
+    })&&count>0;
+    show('nativeHistogram',ok);show('nativeHistogramEmpty',!ok);
+    set('nativeSampleCount',ok?count+' frames':'—');
+    if(!ok)return;
+    var labels=['8.33','12.5','16.67','20','25','33.33','>33.33'];
+    var summary=labels.map(function(l,i){
+      var range=i===0?'≤'+l:i===6?l:'('+labels[i-1]+', '+l+']';
+      return range+' ms: '+bins[i];
+    }).join(' · ');
+    c.setAttribute('aria-label',summary);c.title=summary;
+    var w=c.clientWidth,h=c.clientHeight,ctx=c.getContext('2d');
+    if(!w||!h||!ctx)return;
+    var scale=Math.min(window.devicePixelRatio||1,2),step=w/bins.length,peak=Math.max.apply(null,bins);
+    if(c.width!==Math.round(w*scale)||c.height!==Math.round(h*scale)){
+      c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+    }
+    ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);
+    var font=w<340||h<70?8:11,bottom=h-font-3;
+    var barRoom=Math.max(1,bottom-(h>32?font+5:1));
+    ctx.font=font+'px monospace';ctx.textAlign='center';
+    bins.forEach(function(n,i){
+      var mid=step*(i+.5),bar=n?Math.max(1,barRoom*n/peak):0;
+      ctx.fillStyle='#8fb8de';ctx.fillRect(mid-step*.39,bottom-bar,step*.78,bar);
+      ctx.fillStyle='#cbd7e5';
+      if(n&&h>32)ctx.fillText(String(n),mid,bottom-bar-3,step-2);
+      ctx.fillText((i<6?'≤':'')+labels[i],mid,h-1,step-2);
+    });
+  }
+  function renderNative(g,s,res){
+    var feed=el('hudFeed').textContent;
+    set('nativeState',!g.active&&connState==='live'&&fresh('game')?(status.demo?'DEMO · ':'')+t.noGame:feed);
+    el('nativeState').classList.toggle('native-live',!!(g.active&&!status.demo&&connState==='live'));
+    var name=g.active?(g.name||t.game):t.noGame;
+    set('nativeSource',[name,g.backend,res!=='—'?res:'',valid(g.runtime_seconds)?duration(g.runtime_seconds):''].filter(Boolean).join(' · '));
+    set('nativeClient',name);el('nativeClient').title=name;
+    set('nativeFrameNumber','Frame '+fmt(g.frame_number));
+    set('nativeLayerSize',res);
+    set('nativeFps',fmt(g.fps,1));set('nativeGpu',v(g.gpu_ms,' ms',2));
+    set('nativeFrameInterval',v(g.frame_ms,' ms',2));set('nativeMetalCpu',v(g.cpu_ms,' ms',2));
+    var disk='R '+format('disk_read_bps',s.disk_read_bps)+' · W '+format('disk_write_bps',s.disk_write_bps);
+    var compactDisk=disk.replace(/ /g,'').replace('·',' ');
+    set('nativeDisk',window.innerWidth<=660?compactDisk:disk);el('nativeDisk').title=disk;
+    // Missing fields in the native template stay unavailable. System memory is
+    // not app memory; the app's system architecture is not the game's Rosetta state.
+    if(nativeLayout==='default'||nativeLayout==='full'){
+      set('nativeIntervalNow',v(g.frame_ms,' ms',2));
+      draw('nativeFrameGraph',['frame_ms']);
+    }
+    if(nativeLayout==='full'){
+      set('nativeFpsNow',format('fps',g.fps));set('nativeGpuNow',v(g.gpu_ms,' ms',2));
+      nativeHistogram(g.frame_histogram);
+      draw('nativeFpsGraph',['fps']);draw('nativeGpuTimeline',['gpu_ms']);
+    }
+  }
   function presetHUD(name){
+    nativeMenu(false);
+    show('nativeHudStage',name==='native');
+    body.classList.toggle('native-mode',name==='native');
     preset=name;el('metalhud').dataset.preset=name;
     each('[data-hud-preset]',function(b){
       var on=b.dataset.hudPreset===name;
@@ -328,10 +454,15 @@
         if(id==='overview')window.scrollTo(0,0);else el(id).scrollIntoView();
       };
     });
+    initNative();
     ranges('ranges');ranges('modalRanges');
     each('[data-hud-preset]',function(b){
       b.onclick=function(){
-        userLayout=true;presetHUD(b.dataset.hudPreset);render();
+        var wasNative=preset==='native';
+        userLayout=true;presetHUD(b.dataset.hudPreset);
+        if(preset==='native'||preset==='touch')focusHUD(true);
+        else if(wasNative)focusHUD(false);
+        render();
       };
     });
     debug.forEach(function(pair){
@@ -366,6 +497,7 @@
     el('detailOverlay').onclick=function(e){if(e.target===this)closeDetail();};
     document.addEventListener('keydown',function(e){
       if(e.key==='Escape'){
+        if(!el('nativePresetDock').hidden){nativeMenu(false);el('nativePresetGear').focus();return;}
         if(metric)closeDetail();else if(focused){userLayout=true;focusHUD(false);render();}
         else if(body.classList.contains('compact'))el('compactBtn').click();
       }
@@ -427,6 +559,7 @@
     el('sessionState').classList.toggle('inactive',!g.active);
     set('hudFeed',(status.demo?'DEMO · ':'')+(connState==='live'&&current.game.at&&!fresh('game')?t.stale:t[connState]));
     el('hudFeed').classList.toggle('real',!status.demo&&g.active&&connState==='live');
+    if(preset==='native'){renderNative(g,s,res);return;}
     ['metalFps','metalAvgFps','metalLowFps','metalGpuTime','metalFrameTime'].forEach(function(id,i){
       var k=['fps','avg_fps','low1_fps','gpu_ms','frame_ms'][i];
       set(id,fmt(g[k],1));set(k+'Delta',delta(k));
@@ -561,6 +694,8 @@
       c.width=Math.round(w*scale);c.height=Math.round(h*scale);
     }
     ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);
+    var nativeChart=id.indexOf('native')===0;
+    if(nativeChart&&h<55)mini=true;
     var top=mini?3:10,bottom=h-(mini?3:17),left=mini?1:34,right=w-5;
     var count=0,max=0,min=Infinity,divisions=h>=160?4:2;
     keys.forEach(function(k){
@@ -572,10 +707,10 @@
     max=Math.max(1,Math.ceil(max/quantum)*quantum);
     min=mini&&count?Math.max(0,min-1):0;
     if(mini&&count)max=Math.max(max,min+2);
-    var muted=chartKeys.getPropertyValue('--muted').trim();
+    var muted=nativeChart?'#a6b1bf':chartKeys.getPropertyValue('--muted').trim();
     if(!mini){
       ctx.font='10px -apple-system, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillStyle=muted;
-      ctx.strokeStyle=chartKeys.getPropertyValue('--line').trim();
+      ctx.strokeStyle=nativeChart?'#262b30':chartKeys.getPropertyValue('--line').trim();
       for(var i=0;i<=divisions;i++){
         var y=Math.round(top+(bottom-top)*i/divisions)+.5,n=max*(1-i/divisions);
         ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
@@ -585,10 +720,12 @@
       ctx.fillText(t.now,right,h-5);ctx.textAlign='left';ctx.fillText('−'+timeLabel(),left,h-5);
       if(!count){ctx.textAlign='center';ctx.fillText(t.unknown,(left+right)/2,h/2);}
     }
+    if(nativeChart&&mini&&!count){ctx.fillStyle=muted;ctx.font='10px sans-serif';ctx.textAlign='center';ctx.fillText(t.unknown,w/2,h/2+3);}
     c._plot={left:left,right:right,keys:keys};
     c.setAttribute('aria-label',keys.map(function(k){return title(k)+' '+format(k,latest[source(k)][k]);}).join(', '));
     keys.forEach(function(k){
       var group=source(k),color=chartKeys.getPropertyValue('--'+seriesColor(k,keys.length>1)).trim();
+      if(nativeChart)color=k==='fps'?'#d7e6f6':k==='gpu_ms'?'#b5d7bc':'#8abef0';
       var gradient=ctx.createLinearGradient(0,top,0,bottom);
       var rgb=[1,3,5].map(function(i){return parseInt(color.slice(i,i+2),16);}).join(',');
       gradient.addColorStop(0,'rgba('+rgb+',0.19)');gradient.addColorStop(1,'rgba('+rgb+',0.01)');
