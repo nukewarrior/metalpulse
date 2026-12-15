@@ -44,6 +44,12 @@
     }
   };
   Object.assign(langs.zh, {
+    wake:'保持亮屏', awake:'已常亮', wakeWait:'申请中…', dismiss:'知道了',
+    wakeHTTP:'此地址无法保持亮屏。请用受信任的 HTTPS 地址打开看板（Mac 启动参数 --tls-cert 和 --tls-key），并重新添加到主屏幕。',
+    wakeMissing:'此浏览器不支持保持亮屏。iPad 主屏幕网页应用需要 iPadOS 18.4 或更新版本。',
+    wakeDenied:'系统未允许保持亮屏。请检查低电量模式和浏览器权限，再点一次「保持亮屏」。',
+    wakeLost:'系统已关闭常亮。需要时请重新点「保持亮屏」。',
+    wakeManual:'也可在 iPad「设置 → 显示与亮度 → 自动锁定」选「永不」，看完后改回。',
     focus:'专注显示', exit:'退出专注', backend:'渲染后端', resolution:'渲染分辨率', density:'切换 HUD 信息密度',
     native:'Apple 原生样式', nativeMenu:'MetalHUD 预设', nativeFPSOnly:'只显示帧率', nativeDefault:'默认信息', nativeRich:'性能与着色器', nativeFull:'完整诊断',
     frameLog:'无逐帧日志数据', gpuSamples:'GPU TIME · 采样值', nativeData:'— 表示无读数 · 折线为采样均值，不是逐帧或编码器时间线',
@@ -54,6 +60,12 @@
     memory_anonymous_bytes:'匿名页（不可清理）',memory_compressed_bytes:'压缩',memory_wired_bytes:'有线',samples:'个样本',dataVolume:'数据卷', historyFail:'历史记录加载失败', failedFull:'浏览器不支持全屏'
   });
   Object.assign(langs.en, {
+    wake:'Keep awake', awake:'Awake', wakeWait:'Requesting…', dismiss:'Dismiss',
+    wakeHTTP:'This address cannot keep the screen awake. Use trusted HTTPS (--tls-cert and --tls-key on the Mac) and add the HTTPS page to your Home Screen.',
+    wakeMissing:'Screen Wake Lock is unavailable. iPad Home Screen web apps require iPadOS 18.4 or later.',
+    wakeDenied:'The system denied the request. Check Low Power Mode and browser permissions, then tap Keep awake to retry.',
+    wakeLost:'The system released the screen lock. Tap Keep awake to try again.',
+    wakeManual:'On iPad you can also set Settings → Display & Brightness → Auto-Lock to Never. Restore it afterwards.',
     focus:'HUD focus', exit:'Exit focus', backend:'Renderer', resolution:'Resolution', density:'HUD density',
     native:'Apple HUD style', nativeMenu:'MetalHUD presets', nativeFPSOnly:'Frame rate', nativeDefault:'Standard HUD', nativeRich:'Performance & shaders', nativeFull:'Diagnostics',
     frameLog:'No per-frame log data', gpuSamples:'GPU TIME · SAMPLES', nativeData:'— Unavailable · Plots show sampled averages, not individual frames or encoder timings',
@@ -113,7 +125,7 @@
     era++; paired=false; pollPending=false; updateBusy=false; updateReading=false; dirty=false;
     clearTimeout(retryTimer);clearTimeout(pollingTimer);
     if(socket){var old=socket;socket=null;old.close();}
-    closeDetail(); focusHUD(false); liveStateReset();
+    stopWake(); closeDetail(); focusHUD(false); liveStateReset();
     show('monitor',false);show('settings',false);show('pair',true);show('notify',false);
     conn('pairing');set('transport','');set('pairErr','');el('pairButton').disabled=false;el('code').value='';
   }
@@ -145,7 +157,7 @@
       }
       api(historyPath(),null,function(data){
         if(!data){conn('offline');retryTimer=setTimeout(start,3000);return;}
-        paired=true;show('pair',false);show('monitor',true);
+        paired=true;show('pair',false);show('monitor',true);resumeWake();
         ['game','system'].forEach(function(k){(Array.isArray(data[k])?data[k]:[]).slice(-240).forEach(function(x){remember(k,x);});});
         render();openSection();readUpdate(false);connect();poll();
       });
@@ -419,6 +431,94 @@
       b.setAttribute('aria-pressed',String(on));b.classList.toggle('active',on);
     });
   }
+  // Keep intent separate from the actual grant. Safari can release a lock at
+  // any time, and a grant may arrive after the user has already turned it off.
+  var wakeKey='metalpulse.awake', wantWake=false, wakeLock=null, wakePending=false;
+  var wakeEpoch=0, wakeRetry=null, wakeRetried=false, pageAway=false;
+  function paintWake(){
+    var active=!!wakeLock&&!wakeLock.released;
+    each('.wake-lock',function(b){
+      b.hidden=!paired||isSettings;
+      b.setAttribute('aria-pressed',String(active));
+      b.setAttribute('aria-label',t.wake);
+      b.textContent=active?t.awake:wantWake?t.wakeWait:t.wake;
+    });
+  }
+  function pauseWake(){
+    wakeEpoch++;wakePending=false;
+    clearTimeout(wakeRetry);wakeRetry=null;
+    var old=wakeLock;wakeLock=null;
+    if(old&&!old.released)old.release().catch(function(){});
+    paintWake();
+  }
+  function stopWake(reason){
+    wantWake=false;wakeRetried=false;
+    try{sessionStorage.removeItem(wakeKey);}catch(_){}
+    pauseWake();
+    if(reason)set('wakeReason',reason+' '+t.wakeManual);
+    show('wakeNotice',!!reason);
+  }
+  function canWake(){
+    return paired&&!isSettings&&wantWake&&!pageAway&&document.visibilityState==='visible';
+  }
+  function requestWake(){
+    if(!canWake()||wakeLock||wakePending||wakeRetry!==null)return;
+    if(!window.isSecureContext)return stopWake(t.wakeHTTP);
+    if(!navigator.wakeLock||typeof navigator.wakeLock.request!=='function')return stopWake(t.wakeMissing);
+    var epoch=wakeEpoch;
+    wakePending=true;paintWake();
+    function denied(){
+      if(epoch!==wakeEpoch)return;
+      wakePending=false;
+      if(canWake())stopWake(t.wakeDenied);
+    }
+    function granted(lock){
+      if(epoch!==wakeEpoch||!canWake()){
+        if(epoch===wakeEpoch)wakePending=false;
+        lock.release().catch(function(){});return;
+      }
+      wakePending=false;wakeLock=lock;
+      function released(){
+        if(wakeLock!==lock)return;
+        wakeLock=null;paintWake();
+        if(!canWake())return;
+        // At most one automatic retry per foreground visit, even if the OS
+        // immediately revokes every grant (for example, low battery).
+        if(wakeRetried)return stopWake(t.wakeLost);
+        wakeRetried=true;
+        wakeRetry=setTimeout(function(){wakeRetry=null;requestWake();},1000);
+      }
+      lock.addEventListener('release',released);
+      if(lock.released)return released();
+      try{sessionStorage.setItem(wakeKey,'1');}catch(_){}
+      paintWake();
+    }
+    try{navigator.wakeLock.request('screen').then(granted,denied);}catch(_){denied();}
+  }
+  function resumeWake(){
+    if(!paired||isSettings)return;
+    try{wantWake=sessionStorage.getItem(wakeKey)==='1';}catch(_){}
+    paintWake();requestWake();
+  }
+  function initWake(){
+    each('.wake-lock',function(b){
+      b.onclick=function(){
+        if(wantWake)return stopWake();
+        show('wakeNotice',false);wantWake=true;requestWake();
+      };
+    });
+    el('wakeDismiss').onclick=function(){show('wakeNotice',false);};
+    document.addEventListener('visibilitychange',function(){
+      if(document.visibilityState!=='visible')return pauseWake();
+      wakeRetried=false;requestWake();
+    });
+    window.addEventListener('pagehide',function(){pageAway=true;pauseWake();});
+    window.addEventListener('pageshow',function(e){
+      pageAway=false;
+      if(e.persisted){wakeRetried=false;resumeWake();}
+      else requestWake();
+    });
+  }
   function focusHUD(on){
     var wasFocused=focused;focused=on;body.classList.toggle('hud-focus',on);
     el('hudFocusBtn').setAttribute('aria-pressed',String(on));set('hudFocusBtn','▣ '+(on?t.exit:t.focus));
@@ -454,7 +554,7 @@
         if(id==='overview')window.scrollTo(0,0);else el(id).scrollIntoView();
       };
     });
-    initNative();
+    initWake();initNative();
     ranges('ranges');ranges('modalRanges');
     each('[data-hud-preset]',function(b){
       b.onclick=function(){
@@ -497,6 +597,7 @@
     el('detailOverlay').onclick=function(e){if(e.target===this)closeDetail();};
     document.addEventListener('keydown',function(e){
       if(e.key==='Escape'){
+        if(!el('wakeNotice').hidden){show('wakeNotice',false);return;}
         if(!el('nativePresetDock').hidden){nativeMenu(false);el('nativePresetGear').focus();return;}
         if(metric)closeDetail();else if(focused){userLayout=true;focusHUD(false);render();}
         else if(body.classList.contains('compact'))el('compactBtn').click();

@@ -458,6 +458,15 @@ button,[role=button] {cursor:pointer}
 #demo,#footDemo,.live-pill:not(.connected),.session-state.inactive {color:var(--amber)}
 #hudFeed.real {color:var(--green);background:rgba(98,224,177,.05);border-color:rgba(98,224,177,.2)}
 #hudFeed {font-size:10px;font-weight:600}
+.wake-lock {white-space:nowrap}
+.wake-lock[aria-pressed="true"] {color:var(--green);border-color:currentColor}
+body:not(.hud-focus) #hudWakeLockBtn {display:none}
+#wakeNotice {position:fixed;z-index:30;left:12px;right:12px;bottom:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:540px;max-height:80vh;overflow:auto;margin:auto;display:flex;align-items:center;background:var(--panel);color:var(--text);border:1px solid var(--line2);box-shadow:var(--shadow);border-radius:14px;font-size:13px;line-height:1.55;padding:14px}
+#wakeDismiss {margin-left:12px;flex:none;color:var(--cyan)}
+@media(max-width:440px){
+  .native-mode.hud-focus #hudFeed {display:none}
+  .hud-focus .metal-heading-actions .mode-btn {padding:0 6px}
+}
 .device-pill {max-width:250px}
 #device,.game-ident-copy>* {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .game-ident-copy {max-width:100%}
@@ -593,7 +602,7 @@ button:disabled,fieldset:disabled input,fieldset:disabled select {cursor:default
   body.hud-focus #metalhud[data-preset="touch"] .metal-stat-foot b {display:none}
   body.hud-focus #metalhud[data-preset="touch"] .metal-secondary-card:nth-child(n+5),
   body.hud-focus #metalhud[data-preset="touch"] .metal-stat-card:nth-child(n+5) {display:none}
-  #hudFocusBtn,#hudFeed {height:9vh}
+  #hudFocusBtn,#hudFeed,#hudWakeLockBtn {height:9vh}
   .pair,#pair {margin:1vh auto;padding:10px}
   #pair h1,#settings h1 {font-size:16px}
   #pair p,#pair label {font-size:12px;margin:4px 0}
@@ -768,7 +777,7 @@ button:disabled,fieldset:disabled input,fieldset:disabled select {cursor:default
   .native-mode .preset-row {padding:0 0 4px}
   .native-mode #metalhud .preset-buttons {grid-template-columns:repeat(5,minmax(0,1fr))}
   .native-mode #metalhud .preset-btn,body.hud-focus #metalhud[data-preset="touch"] .preset-btn {min-height:28px;grid-column:auto;padding:2px}
-  .native-mode #hudFocusBtn,.native-mode #hudFeed {height:28px}
+  .native-mode #hudFocusBtn,.native-mode #hudFeed,.native-mode #hudWakeLockBtn {height:28px}
   .native-hud-stage {--n-pad:4px;font-size:10px}
   .native-context,.native-primary,.native-extras {grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:.28em 1em}
   .native-extras>div {flex-direction:row;justify-content:space-between}

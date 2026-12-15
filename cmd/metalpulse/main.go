@@ -29,7 +29,7 @@ import (
 )
 
 var (
-	version          = "v0.3.0-dev"
+	version          = "v0.3.1-dev"
 	releaseRepo      = ""
 	releasePublicKey = ""
 )

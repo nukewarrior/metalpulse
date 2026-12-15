@@ -58,7 +58,7 @@ async function nativeHUD(page) {
     await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
     const bounds = await stage.evaluate(el => {
       const r = el.getBoundingClientRect();
-      const clipped = [...document.querySelectorAll('[data-native-metric], #nativePresetGear, #nativeHudStage canvas, [data-hud-preset]')]
+      const clipped = [...document.querySelectorAll('[data-native-metric], #nativePresetGear, #nativeHudStage canvas, [data-hud-preset], #hudWakeLockBtn, #hudFocusBtn')]
         .filter(node => {
           const b = node.getBoundingClientRect();
           return b.width && b.height && (b.left < -1 || b.top < -1 || b.right > innerWidth+1 || b.bottom > innerHeight+1);
@@ -72,6 +72,83 @@ async function nativeHUD(page) {
     if(process.env.MP_SCREENSHOTS) await page.screenshot({path:path.join(process.env.MP_SCREENSHOTS,'native-full-'+width+'.png')});
   }
   await page.setViewportSize({width:1440,height:900});
+}
+
+async function wakeLockTest(page, revoke) {
+  // Use real secure/insecure origins; only mock the OS grant and lifecycle.
+  await page.addInitScript(() => {
+    const state = window.wakeTest = {requests:0, releases:0, outcome:'grant'};
+    state.visibility = value => {
+      Object.defineProperty(document,'visibilityState',{value,configurable:true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const api = {async request(type) {
+      if(type !== 'screen') throw new TypeError(type);
+      state.requests++;
+      if(state.outcome==='deny') throw new DOMException('blocked','NotAllowedError');
+      if(state.outcome==='pending') await new Promise(resolve=>{state.finish=resolve;});
+      const lock = state.lock = new EventTarget();
+      lock.released=false;
+      lock.release = async () => {
+        if(lock.released)return;
+        state.releases++;lock.released=true;
+        lock.dispatchEvent(new Event('release'));
+      };
+      return lock;
+    }};
+    Object.defineProperty(navigator,'wakeLock',{get:()=>state.outcome==='missing'?undefined:api});
+  });
+  await page.goto('https://metalpulse.test/game');
+  const top = page.locator('#wakeLockBtn'), hud = page.locator('#hudWakeLockBtn');
+  const pressed = async on => {
+    for(const button of [top,hud]) assert.equal(await button.getAttribute('aria-pressed'),String(on));
+  };
+  const counts = async (requests,releases) => assert.deepEqual(
+    await page.evaluate(()=>[wakeTest.requests,wakeTest.releases]),[requests,releases]);
+  await top.waitFor({state:'visible'});
+  await counts(0,0);
+  await top.click();await pressed(true);
+  await page.click('[data-hud-preset="native"]');
+  assert.ok(await top.isHidden()&&await hud.isVisible());
+  await hud.click();await pressed(false);await counts(1,1);
+  await hud.click();await pressed(true);
+  await page.evaluate(()=>wakeTest.visibility('hidden'));
+  await pressed(false);await counts(2,2);
+  await page.evaluate(()=>{wakeTest.visibility('visible'); window.dispatchEvent(new Event('pageshow'));});
+  await pressed(true);await counts(3,2);
+  await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  await pressed(false);await counts(3,3);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await pressed(true);await counts(4,3);
+  await page.evaluate(()=>wakeTest.lock.release());
+  await page.waitForFunction(()=>wakeTest.requests===5);
+  await pressed(true);
+  await page.evaluate(()=>wakeTest.lock.release());
+  await pressed(false);await counts(5,5);
+  assert.match(await page.textContent('#wakeNotice'),/系统已关闭/);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.isHidden('#wakeNotice')&&await hud.isVisible());
+  await page.evaluate(()=>{wakeTest.outcome='pending';});
+  await hud.click();await pressed(false);await counts(6,5);
+  await hud.click();await page.evaluate(()=>wakeTest.finish());
+  await pressed(false);await counts(6,6);
+  for(const [outcome,reason] of [['deny',/未允许/],['missing',/不支持/]]) {
+    await page.evaluate(o=>{wakeTest.outcome=o;},outcome);
+    await hud.click();await pressed(false);
+    assert.match(await page.textContent('#wakeNotice'),reason);
+    await page.click('#wakeDismiss');
+  }
+  await counts(7,6);
+  await page.evaluate(()=>{wakeTest.outcome='grant';});
+  await hud.click();await pressed(true);
+  await page.goto('https://metalpulse.test/system');
+  await top.waitFor({state:'visible'});await pressed(true);await counts(1,0);
+  revoke();
+  await page.waitForSelector('#pair');
+  await counts(1,1);await pressed(false);
+  assert.ok(await top.isHidden());
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('metalpulse.awake')),null);
+  console.log('Screen wake lock: secure origins, HUD, cancellation, release, lifecycle and pairing OK.');
 }
 
 async function test(browser) {
@@ -99,7 +176,7 @@ async function test(browser) {
   });
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url()), key = url.pathname;
-    if (url.origin !== 'http://metalpulse.test') {errors.push('External request: '+url.origin);return route.abort();}
+    if (!['http://metalpulse.test','https://metalpulse.test'].includes(url.origin)) {errors.push('External request: '+url.origin);return route.abort();}
     const send = (json,status=200) => route.fulfill({json,status});
     if (key === '/api/status') return send({version:'v0.1.0',demo,admin,clients:1,lan:true});
     if (key === '/api/pair') {
@@ -126,6 +203,11 @@ async function test(browser) {
   const go = part=>page.goto('http://metalpulse.test/'+part);
   await go('auto');
   await page.waitForFunction(()=>document.querySelector('#transport').textContent==='HTTP');
+  await page.click('#wakeLockBtn');
+  assert.match(await page.textContent('#wakeNotice'),/HTTPS.*自动锁定/);
+  assert.equal(await page.getAttribute('#wakeLockBtn','aria-pressed'),'false');
+  await page.click('#wakeDismiss');
+  assert.ok(await page.isHidden('#wakeNotice'));
   assert.equal(await page.textContent('#metalFps'),'80.0');
   assert.equal(await page.textContent('#metalLowFps'),'—');
   assert.equal(await page.textContent('#cpuValue'),'54.0');
@@ -238,6 +320,8 @@ async function test(browser) {
   await page.waitForSelector('#monitor.game');
   await go('settings');await page.waitForSelector('#lock');
   assert.ok(await page.isHidden('#install'));assert.ok(await page.isHidden('#pairTools'));
+  assert.ok(await page.isHidden('#wakeLockBtn'));
+  await wakeLockTest(page,()=>{paired=false;});
   assert.deepEqual(errors,[]);
   console.log('Dashboard: layout, polling, auto mode, settings, confirmation, untrusted notes, and pairing OK.');
 }

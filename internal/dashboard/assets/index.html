@@ -21,6 +21,7 @@
       <div class="live-pill" id="livePill"><span class="live-dot"></span><strong id="demo" data-t="demo" hidden></strong><span id="conn" role="status" data-t="connecting"></span></div>
       <button class="icon-btn" id="lang" aria-label="中文 / English">EN</button>
       <button class="icon-btn" id="themeBtn" title="Theme" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"/></svg></button>
+      <button class="mode-btn wake-lock" id="wakeLockBtn" type="button" aria-pressed="false" hidden></button>
       <button class="mode-btn" id="compactBtn" title="Compact">▣ Compact</button>
       <button class="icon-btn" id="fullscreenBtn" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
     </div>
@@ -85,6 +86,7 @@
       </div>
       <div class="metal-heading-actions">
         <span class="sim-badge" id="hudFeed"></span>
+        <button class="mode-btn wake-lock" id="hudWakeLockBtn" type="button" aria-pressed="false" hidden></button>
         <button class="mode-btn" id="hudFocusBtn" data-t="focus"></button>
       </div>
     </div>
@@ -338,6 +340,10 @@
   </main>
   <footer class="footer"><span>METALPULSE</span><span id="footStatus"></span><span id="footDemo" hidden>SIMULATED FEED</span></footer>
 </div>
+<aside id="wakeNotice" hidden>
+  <span id="wakeReason" role="status"></span>
+  <button class="mode-btn" type="button" id="wakeDismiss" data-t="dismiss"></button>
+</aside>
 <div class="overlay" id="detailOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="detail-modal">
     <div class="modal-top"><div><div class="eyebrow">COMPONENT DETAILS</div><div class="modal-title" id="modalTitle"></div><div class="modal-sub" id="modalSub"></div></div><button class="icon-btn" id="closeModal" aria-label="Close">✕</button></div>
