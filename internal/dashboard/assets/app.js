@@ -43,6 +43,22 @@
       hw:'System overview',clip:'View history for this metric',diagnostic:'Collector'
     }
   };
+  Object.assign(langs.zh, {
+    focus:'专注显示', exit:'退出专注', backend:'渲染后端', resolution:'渲染分辨率', density:'切换 HUD 信息密度',
+    overlay:'原生叠加风格', gaming:'游戏监控', debug:'深度调试', touch:'小屏触控', avg_fps:'平均帧率', low1_fps:'低帧表现', cpu_ms:'CPU 耗时',
+    missing:'仅显示采集器提供的数据。破折号表示暂无读数；CPU 和 GPU 使用率为整机数据。', timeline:'处理器负载与帧率趋势', thermal:'温度与散热状态',
+    uptime:'开机时长', total:'交换区总量', network:'活跃网络接口的总吞吐量', sensorNote:'所选时间范围内的采样值', allSensors:'全部传感器 ↗', less:'收起',
+    network_rx_bps:'网络接收', network_tx_bps:'网络发送', disk_read_bps:'磁盘读取', disk_write_bps:'磁盘写入', unknown:'暂无读数', cores:'核',
+    memory_anonymous_bytes:'匿名页（不可清理）',memory_compressed_bytes:'压缩',memory_wired_bytes:'有线',samples:'个样本',dataVolume:'数据卷', historyFail:'历史记录加载失败', failedFull:'浏览器不支持全屏'
+  });
+  Object.assign(langs.en, {
+    focus:'HUD focus', exit:'Exit focus', backend:'Renderer', resolution:'Resolution', density:'HUD density',
+    overlay:'Native style', gaming:'Game monitor', debug:'In-depth telemetry', touch:'Small displays', avg_fps:'Average FPS', low1_fps:'1% low', cpu_ms:'CPU time',
+    missing:'Only reported metrics are shown. Dashes indicate unavailable readings. CPU and GPU usage are system-wide.', timeline:'Processor load and frame rate', thermal:'Temperature and cooling',
+    uptime:'System uptime', total:'Swap total', network:'Active network interfaces', sensorNote:'Samples in selected range', allSensors:'ALL SENSORS ↗', less:'SHOW LESS',
+    network_rx_bps:'Network in', network_tx_bps:'Network out', disk_read_bps:'Disk read', disk_write_bps:'Disk write', unknown:'No reading', cores:'cores',
+    memory_anonymous_bytes:'Non-purgeable anonymous',memory_compressed_bytes:'Compressed',memory_wired_bytes:'Wired',samples:'samples',dataVolume:'Data volume',historyFail:'History unavailable',failedFull:'Fullscreen unavailable'
+  });
   var lang = /^zh/i.test(navigator.language || 'zh') ? 'zh' : 'en';
   try { var pref = localStorage.getItem('metalpulse.language'); if (pref === 'en' || pref === 'zh') lang = pref; } catch (_) {}
   var t=langs[lang], page=location.pathname.slice(1)||'auto', isSettings=page==='settings';
@@ -61,7 +77,7 @@
   document.documentElement.lang=lang==='zh'?'zh-CN':'en';
   document.title=t[page]+' · MetalPulse';
   Array.prototype.forEach.call(document.querySelectorAll('[data-t]'),function(x){x.textContent=t[x.getAttribute('data-t')];});
-  document.querySelector('nav [href="/'+page+'"]').setAttribute('aria-current','page');
+
   el('prefs').setAttribute('aria-label',t.settings);
   set('lang',lang==='zh'?'EN':'中文');
   el('lang').onclick=function(){
@@ -70,7 +86,7 @@
 
   var skew=0, status={}, paired=false, mode='', current={game:{},system:{}}, history={game:[],system:[]}, connState='connecting', transport='';
   var socket=null, retryTimer=null, pollingTimer=null, failures=0, pollPending=false, lastMsg=0, era=0;
-  function conn(state) {connState=state;set('conn',t[state]);el('conn').className='connection'+(state==='live'?' live':'');}
+  function conn(state) {connState=state;set('conn',t[state]);el('livePill').classList.toggle('connected',state==='live');}
   function api(path,data,cb) {
     var xhr=new XMLHttpRequest(),called=false,epoch=era;
     function end(){
@@ -93,7 +109,7 @@
     era++; paired=false; pollPending=false; updateBusy=false; updateReading=false; dirty=false;
     clearTimeout(retryTimer);clearTimeout(pollingTimer);
     if(socket){var old=socket;socket=null;old.close();}
-    liveStateReset();
+    closeDetail(); focusHUD(false); liveStateReset();
     show('monitor',false);show('settings',false);show('pair',true);show('notify',false);
     conn('pairing');set('transport','');set('pairErr','');el('pairButton').disabled=false;el('code').value='';
   }
@@ -111,7 +127,7 @@
     });
   };
   function server(s){
-    status=s;show('demo',s.demo===true);set('host','MetalPulse '+(s.version||'')+(s.clients!=null?' · '+s.clients+' '+t.devices:''));
+    status=s;show('footDemo',!!s.demo);show('demo',s.demo===true);set('host','MetalPulse '+(s.version||'')+(s.clients!=null?' · '+s.clients+' '+t.devices:''));
     show('lock',!s.admin);show('pairTools',s.admin && s.lan);
     set('platform',s.platform||'');
   }
@@ -123,11 +139,11 @@
       if(isSettings) {
         readUpdate(true);return;
       }
-      api('history',null,function(data){
+      api(historyPath(),null,function(data){
         if(!data){conn('offline');retryTimer=setTimeout(start,3000);return;}
         paired=true;show('pair',false);show('monitor',true);
-        ['game','system'].forEach(function(k){(Array.isArray(data[k])?data[k]:[]).slice(-180).forEach(function(x){remember(k,x);});});
-        render();readUpdate(false);connect();poll();
+        ['game','system'].forEach(function(k){(Array.isArray(data[k])?data[k]:[]).slice(-240).forEach(function(x){remember(k,x);});});
+        render();openSection();readUpdate(false);connect();poll();
       });
     });
   }
@@ -138,12 +154,15 @@
     var a=history[key],at=time(x),prev=time(current[key]);
     if(!valid(at)||(valid(prev)&&at<prev))return;
     // Never draw a continuous trace between two games or across process restarts.
-    if(key==='game'&&(x.pid!==current[key].pid||x.active!==current[key].active||x.layer!==current[key].layer)) a.length=0;
+    if(key==='game'&&(x.pid!==current[key].pid||x.active!==current[key].active||x.layer!==current[key].layer||x.runtime_seconds<current[key].runtime_seconds)) a.length=0;
+    if(key==='system'&&Array.isArray(x.cpu_cores_pct)){
+      x.cpu_cores_pct.forEach(function(c,i){ x['core_'+i]=c; });
+    }
     if(key==='system'&&valid(x.memory_total_bytes)&&x.memory_total_bytes>0&&valid(x.memory_used_bytes))
       x.ram_pct=x.memory_used_bytes*100/x.memory_total_bytes;
     current[key]=x;
     if(a.length&&at===time(a[a.length-1]))a.pop();
-    a.push(x);if(a.length>180)a.shift();
+    a.push(x);if(a.length>384){a.splice(0,240,...a.slice(0,240).filter(function(_,i){return i%2===0;}));}
   }
   function receive(data,source){
     if(!paired)return;
@@ -191,161 +210,423 @@
   function pad(x){return ('0'+x).slice(-2);}
   function age(d){return valid(time(d))?(Date.now()+skew-time(d))/1000:Infinity;}
   function fresh(key){return age(current[key])<(key==='game'?5:12);}
+  // UI state stays in this tab. Only display preferences are persisted.
+  var body=document.body, preset='gaming', focused=false, userLayout=false, smallScreen;
+  var span=60, historySeq=0, metric='', previousFocus, expanded=false, latest={game:{},system:{}};
+  var visible={game:[],system:[]}, endTime, chartKeys;
+  var gameKeys=['fps','avg_fps','low1_fps','frame_ms','gpu_ms','cpu_ms'];
+  var sensors=['cpu_temp_c','gpu_temp_c','fan_rpm','system_w','cpu_pct','gpu_pct','cpu_w','gpu_w','cpu_mhz','gpu_mhz','ram_pct',
+    'network_rx_bps','network_tx_bps','disk_read_bps','disk_write_bps','memory_anonymous_bytes','memory_wired_bytes','memory_compressed_bytes'];
+  var debug=[
+    ['GAME PROCESS','pid'],['RENDERING BACKEND','backend'],['LAYER','layer'],['RENDER RESOLUTION','resolution'],
+    ['CPU TIME','cpu_ms'],['FRAME INTERVAL','frame_ms'],['SESSION UPTIME','runtime_seconds'],['PRESENTED FRAMES','presented_frames'],
+    ['INTERVAL MIN','interval_min_ms'],['INTERVAL MAX','interval_max_ms'],['INTERVAL STD DEV','interval_stddev_ms'],['INTERVAL COUNT','interval_count'],
+    ['GPU MIN','gpu_min_ms'],['GPU MAX','gpu_max_ms'],['GPU COUNT','gpu_count'],['CPU COUNT','cpu_count'],
+    ['CPU MIN','cpu_min_ms'],['CPU MAX','cpu_max_ms'],['ACTIVE TIME','active_seconds'],["SOURCE","basis"],["GPU TOTAL","gpu_total_ms"],["BACKEND EVIDENCE","backend_evidence"],["GRAPHICS API","api"],["RENDERER NAME","name"]
+  ];
+  function each(q,fn){Array.prototype.forEach.call(document.querySelectorAll(q),fn);}
+  function source(k){return gameKeys.indexOf(k)>=0?'game':'system';}
+  function title(k){return t[k] || k.replace('core_','CPU ');}
+  function unit(k){
+    if(/fps$/.test(k))return ' FPS';
+    if(/_ms$/.test(k))return ' ms';
+    if(/_temp_c$/.test(k))return ' °C';
+    if(/_w$/.test(k))return ' W';
+    if(/_mhz$/.test(k))return ' MHz';
+    if(/_bps$/.test(k))return ' B/s';
+    if(/_bytes$/.test(k))return ' GiB';
+    if(k==='fan_rpm')return ' RPM';
+    return '%';
+  }
+  function format(k,n){
+    if(!valid(n))return '—';
+    if(/_bps$/.test(k)){
+      var i=0;
+      while(n>=1000&&i<3){n/=1000;i++;}
+      return fmt(n,i?1:0)+' '+['B','kB','MB','GB'][i]+'/s';
+    }
+    var u=unit(k);
+    return v(u===' GiB'?gb(n):n,u,/RPM|MHz/.test(u)?0:1);
+  }
+  function duration(n){
+    if(!valid(n))return '—';
+    n=Math.max(0,Math.floor(n));
+    return (n>=86400?Math.floor(n/86400)+'d ':'')+pad(Math.floor(n/3600)%24)+':'+pad(Math.floor(n/60)%60)+':'+pad(n%60);
+  }
+  function stamp(d){return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());}
   function clock(){
-    if(mode!=='idle')return;
-    var d=new Date();set('value',pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds()));
-    set('date',d.toLocaleDateString(lang==='zh'?'zh-CN':'en-US',{month:'short',day:'numeric',weekday:'short'}));
+    var d=new Date();
+    set('clock',stamp(d));
+    if(mode==='idle')set('overviewTitle',stamp(d)+' · '+t.idle);
   }
-  var rows={
-    cpu:[['temp','cpu_temp_c',' °C',1],['power','cpu_w',' W',1],['freq','cpu_mhz',' MHz',0]],
-    gpu:[['temp','gpu_temp_c',' °C',1],['power','gpu_w',' W',1],['freq','gpu_mhz',' MHz',0]],
-    ram:[['free','free',' GiB',1],['overall','system_w',' W',1],['fan','fan_rpm',' RPM',0]]
-  };
-  var systemKeys=['cpu_pct','gpu_pct','ram_pct','cpu_temp_c','gpu_temp_c','cpu_w','gpu_w','cpu_mhz','gpu_mhz','system_w','fan_rpm'];
-  var selected='fps', gameSelected='fps', systemSelected='cpu_pct';
-  function buildCards(){
-    var cards=el('cards');
-    Object.keys(rows).forEach(function(part){
-      var card=node('section',null,'card stat '+part),head=node('div',null,'statTop');
-      var value=node('b'),num=node('span'),suffix=node('small');
-      num.id=part+'Main';suffix.id=part+'Suffix';
-      value.appendChild(num);value.appendChild(suffix);
-      head.appendChild(node('span',part==='ram'?t.ram:part.toUpperCase()));head.appendChild(value);card.appendChild(head);
-      rows[part].forEach(function(r){
-        var box=node('div',null,'metric'),data=node('strong');data.id=r[1];
-        box.appendChild(node('span',t[r[0]]));box.appendChild(data);card.appendChild(box);
+  function timeLabel(){return span===3600?'1h':span/60+'m';}
+  function historyPath(){return 'history?seconds='+span+'&limit=240';}
+  function changeRange(next){
+    if(next===span)return;
+    span=next;
+    var request=++historySeq;
+    render();
+    api(historyPath(),null,function(data){
+      if(request!==historySeq)return;
+      if(!data){set('footStatus',t.historyFail);set('modalSub',t.historyFail);return;}
+      ['game','system'].forEach(function(k){
+        // Preserve snapshots that arrived after the server assembled this response.
+        var incoming=Array.isArray(data[k])?data[k].slice(-240):[];
+        if(!incoming.length)return;
+        var extra=history[k].filter(function(x){return time(x)>time(incoming[incoming.length-1]);});
+        current[k]={};history[k]=[];
+        incoming.concat(extra).forEach(function(x){remember(k,x);});
       });
-      cards.appendChild(card);
+      render();
     });
   }
-  function updateCards(s) {
-    ['cpu','gpu','ram'].forEach(function(k){
-      if(k==='ram'){
-        set(k+'Main',fmt(gb(s.memory_used_bytes),1));set(k+'Suffix',valid(s.memory_total_bytes)?' / '+fmt(gb(s.memory_total_bytes),1)+' GiB':'');
-      }else{
-        set(k+'Main',fmt(s[k+'_pct']));set(k+'Suffix',valid(s[k+'_pct'])?' %':'');
+  function ranges(box){
+    [60,300,900,3600].forEach(function(n){
+      var b=node('button',n===3600?'1h':n/60+'m','range-btn');
+      b.dataset.seconds=n;b.onclick=function(){changeRange(n);};el(box).appendChild(b);
+    });
+  }
+  function presetHUD(name){
+    preset=name;el('metalhud').dataset.preset=name;
+    each('[data-hud-preset]',function(b){
+      var on=b.dataset.hudPreset===name;
+      b.setAttribute('aria-pressed',String(on));b.classList.toggle('active',on);
+    });
+  }
+  function focusHUD(on){
+    var wasFocused=focused;focused=on;body.classList.toggle('hud-focus',on);
+    el('hudFocusBtn').setAttribute('aria-pressed',String(on));set('hudFocusBtn','▣ '+(on?t.exit:t.focus));
+    if(on)window.scrollTo(0,0);
+    else if(wasFocused&&paired&&mode==='game')el('metalhud').scrollIntoView();
+  }
+  function navigate(id){
+    each('.nav a',function(a){
+      var active=a.dataset.section===id || (id==='auto'&&a.pathname==='/auto') || (id==='settings'&&a.id==='prefs');
+      a.classList.toggle('active',active);
+      if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+    });
+  }
+  function openSection(){
+    var hash=location.hash.slice(1);
+    if(/^(performance|metalhud|network|sensors|overview)$/.test(hash)&&!el(hash).hidden){
+      navigate(hash);el(hash).scrollIntoView();
+    }
+  }
+  function initUI(){
+    var probe=node('div');probe.className='gap-probe';probe.appendChild(node('i'));probe.appendChild(node('i'));body.appendChild(probe);
+    body.classList.toggle('no-flex-gap',probe.scrollHeight!==1);body.removeChild(probe);
+    navigate(isSettings?'settings':page==='game'?'metalhud':page==='system'?'performance':location.pathname==='/'?'overview':'auto');
+    show('compactBtn',!isSettings);
+    show('metalhud',page!=='system');show('fpsLegend',page!=='system');
+    if(page==='game')el('monitor').insertBefore(el('metalhud'),el('overview'));
+    each('a[data-section]',function(a){
+      a.onclick=function(e){
+        if(!paired||isSettings||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+        var id=a.dataset.section;
+        if(el(id).hidden||id==='overview'&&page!=='auto')return;
+        e.preventDefault();navigate(id);
+        if(id==='overview')window.scrollTo(0,0);else el(id).scrollIntoView();
+      };
+    });
+    ranges('ranges');ranges('modalRanges');
+    each('[data-hud-preset]',function(b){
+      b.onclick=function(){
+        userLayout=true;presetHUD(b.dataset.hudPreset);render();
+      };
+    });
+    debug.forEach(function(pair){
+      var box=node('div',null,'metal-debug-item'),value=node('strong');
+      value.id='debug_'+pair[1];box.appendChild(node('span',pair[0]));box.appendChild(value);
+      el('debugFields').appendChild(box);
+    });
+    el('hudFocusBtn').onclick=function(){userLayout=true;focusHUD(!focused);render();};
+    el('compactBtn').onclick=function(){
+      var on=body.classList.toggle('compact');this.setAttribute('aria-pressed',String(on));
+      this.textContent=on?'▣ Overview':'▣ Compact';render();
+    };
+    try{body.classList.toggle('light',localStorage.getItem('metalpulse.theme')==='light');}catch(_){}
+    el('themeBtn').onclick=function(){
+      var light=body.classList.toggle('light');this.setAttribute('aria-pressed',String(light));
+      try{localStorage.setItem('metalpulse.theme',light?'light':'dark');}catch(_){}
+      render();
+    };
+    el('fullscreenBtn').onclick=function(){
+      var doc=document.documentElement,active=document.fullscreenElement||document.webkitFullscreenElement;
+      var fn=active?(document.exitFullscreen||document.webkitExitFullscreen):(doc.requestFullscreen||doc.webkitRequestFullscreen);
+      function unsupported(){set('conn',t.failedFull);}
+      if(!fn){unsupported();return;}
+      try{var p=fn.call(active?document:doc);if(p&&p.catch)p.catch(unsupported);}catch(_){unsupported();}
+    };
+    el('allSensors').onclick=function(){expanded=!expanded;set('allSensors',expanded?t.less:t.allSensors);render();};
+    each('[data-metric]',function(item){
+      item.onclick=function(){openDetail(item.dataset.metric,item);};
+      item.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();item.click();}};
+    });
+    el('closeModal').onclick=closeDetail;
+    el('detailOverlay').onclick=function(e){if(e.target===this)closeDetail();};
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape'){
+        if(metric)closeDetail();else if(focused){userLayout=true;focusHUD(false);render();}
+        else if(body.classList.contains('compact'))el('compactBtn').click();
       }
-      rows[k].forEach(function(r){var n=s[r[1]];if(r[1]==='free')n=valid(s.memory_available_bytes)?s.memory_available_bytes:
-        (valid(s.memory_total_bytes)&&valid(s.memory_used_bytes)?s.memory_total_bytes-s.memory_used_bytes:null);
-        set(r[1],v(r[1]==='free'?gb(n):n,r[2],r[3]));});
+      if(metric&&e.key==='Tab'){
+        var first=el('closeModal'),last=el('modalRanges').lastChild;
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+      }
+    });
+    each('canvas',function(c){
+      c.onmousemove=function(e){inspectChart(c,e);};
+      c.onmouseleave=function(){show('tooltip',false);};
+    });
+    window.addEventListener('scroll',function(){show('tooltip',false);});
+  }
+  function openDetail(key,trigger){
+    metric=key;previousFocus=trigger;show('tooltip',false);
+    el('detailOverlay').classList.add('open');body.classList.add('modal-open');
+    el('closeModal').focus();render();
+  }
+  function closeDetail(){
+    metric='';show('tooltip',false);el('detailOverlay').classList.remove('open');body.classList.remove('modal-open');
+    if(previousFocus&&paired)previousFocus.focus();previousFocus=null;
+  }
+  function stats(k){
+    var min,max,sum=0,count=0;
+    visible[source(k)].forEach(function(x){
+      if(!valid(x[k]))return;
+      min=count?Math.min(min,x[k]):x[k];max=count?Math.max(max,x[k]):x[k];sum+=x[k];count++;
+    });
+    return {min:min,max:max,avg:count?sum/count:null,count:count};
+  }
+  function updateDetail(){
+    var summary=stats(metric);
+    set('modalTitle',title(metric));
+    set('modalSub',[status.demo?'DEMO':'',source(metric)==='game'?'MetalHUD':t.overall,timeLabel(),summary.count+' '+t.samples].filter(Boolean).join(' · '));
+    set('modalValue',format(metric,latest[source(metric)][metric]));
+    set('modalAvg',format(metric,summary.avg));set('modalPeak',format(metric,summary.max));set('modalMin',format(metric,summary.min));
+    draw('detailChart',[metric]);
+  }
+  function info(k){
+    var x=current[k];
+    if(x.at&&!fresh(k))return t.stale;
+    return x.detail||x.state||t.waiting;
+  }
+  function delta(k){
+    var stream=visible[source(k)],n=stream.length;
+    var a=latest[source(k)][k],b=n>1?stream[n-2][k]:null;
+    if(!valid(a)||!valid(b)||time(stream[n-1])-time(stream[n-2])>11000)return '';
+    var diff=a-b;
+    return (diff>0?'↑ ':diff<0?'↓ ':'')+fmt(Math.abs(diff),1)+(unit(k)==='%'?' pp':unit(k));
+  }
+  function updateHUD(g,s){
+    var res=g.width&&g.height?g.width+' × '+g.height:'—';
+    set('metalGameName',g.active?g.name||t.game:t.noGame);set('metalBackend',g.backend||'—');set('metalResolution',res);
+    set('metalProcess',[g.pid?'PID '+g.pid:'',g.layer?'Layer '+g.layer:'',valid(g.runtime_seconds)?duration(g.runtime_seconds):''].filter(Boolean).join(' · ')||info('game'));
+    set('gameDetail',info('game'));
+    set('sessionState',g.active?'● IN GAME':current.game.at&&!fresh('game')?t.stale:t.idle);
+    el('sessionState').classList.toggle('inactive',!g.active);
+    set('hudFeed',(status.demo?'DEMO · ':'')+(connState==='live'&&current.game.at&&!fresh('game')?t.stale:t[connState]));
+    el('hudFeed').classList.toggle('real',!status.demo&&g.active&&connState==='live');
+    ['metalFps','metalAvgFps','metalLowFps','metalGpuTime','metalFrameTime'].forEach(function(id,i){
+      var k=['fps','avg_fps','low1_fps','gpu_ms','frame_ms'][i];
+      set(id,fmt(g[k],1));set(k+'Delta',delta(k));
+    });
+    ['cpu_pct','gpu_pct','cpu_temp_c','gpu_temp_c','cpu_w','gpu_w'].forEach(function(k){set('hud_'+k,format(k,s[k]));});
+    debug.forEach(function(pair){
+      var k=pair[1],n=g[k]==null?(g.hud||{})[k]:g[k];
+      if(k==='resolution')n=res;
+      if(k==="api"&&g.active&&(g.backend||g.basis==="metalperftrace"))n="Apple Metal";
+      if(k==='pid')n=[g.name,g.pid].filter(Boolean).join(' · ');
+      if(/_ms$/.test(k))n=v(n,' ms',2);
+      if(/_seconds$/.test(k))n=duration(n);
+      var id='debug_'+k;
+      set(id,n==null||n===''?'—':n);el(id).title=el(id).textContent;
+    });
+    draw('metalFpsMini',['fps'],true);
+    ['Fps','Gpu','Frame'].forEach(function(tag,i){
+      var k=['fps','gpu_ms','frame_ms'][i];
+      set('metal'+tag+'ChartNow',format(k,g[k]));
+      draw('metal'+tag+'Chart',[k]);
     });
   }
-  function layout(next){
-    mode=next;
-    el('monitor').className=next;
-    var sum=el('summary'),sw=el('switch');
-    sum.textContent='';sw.textContent='';
-    function line(name,id){
-      var d=node('div'),b=node('b');b.id=id;
-      if(name)d.appendChild(node('small',name));
-      d.appendChild(b);sum.appendChild(d);
-    }
-    if(next==='idle')line('','date');
-    else if(next==='game'){line(t.avg,'avg');line(t.low,'low');}
-    else {line('GPU','gpuBrief');line(t.ram,'memBrief');}
-    selected=next==='game'?gameSelected:systemSelected;
-    if(next==='game') {
-      [['fps','FPS'],['gpu_ms','GPU ms'],['frame_ms','Frame ms']].forEach(function(m){
-        var button=node('button',m[1]);
-        button.type='button';button.setAttribute('aria-pressed',String(m[0]===selected));
-        button.onclick=function(){
-          selected=gameSelected=m[0];
-          Array.prototype.forEach.call(sw.children,function(child){child.setAttribute('aria-pressed',String(child===button));});
-          render();
-        };
-        sw.appendChild(button);
+  function percent(x){return Math.max(0,Math.min(100,valid(x)?x:0));}
+  function width(id,x){el(id).style.width=percent(x)+'%';}
+  function updateSystem(s){
+    [['cpu','cpu_pct'],['gpu','gpu_pct'],['memory','ram_pct'],['temp','cpu_temp_c']].forEach(function(pair){
+      var k=pair[1];
+      set(pair[0]+'Value',fmt(s[k],1));set(k+'Delta',delta(k));draw(pair[0]+'Spark',[k],true);
+    });
+    set('cpu_pctInfo',[s.cpu_cores_pct?s.cpu_cores_pct.length+' '+t.cores:'',v(s.cpu_mhz,' MHz')].filter(Boolean).join(' · '));
+    set('gpu_pctInfo',v(s.gpu_mhz,' MHz'));
+    set('ram_pctInfo',fmt(gb(s.memory_used_bytes),1)+' / '+v(gb(s.memory_total_bytes),' GiB',1));
+    set('cpu_temp_cInfo','GPU '+v(s.gpu_temp_c,' °C',1));
+    set('thermalRingValue',v(s.cpu_temp_c,'°'));
+    el('thermalRing').setAttribute('stroke-dashoffset',String(251-2.51*percent(s.cpu_temp_c)));
+    set('gpuTemp',v(s.gpu_temp_c,' °C',1));set('fanSpeed',v(s.fan_rpm,' RPM'));set('uptime',duration(s.uptime_seconds));
+    set('powerValue',fmt(s.system_w,1));
+    var other=valid(s.system_w)&&valid(s.cpu_w)&&valid(s.gpu_w)?s.system_w-s.cpu_w-s.gpu_w:null;
+    if(other<0)other=null;
+    [s.cpu_w,s.gpu_w,other].forEach(function(w,i){
+      var key=['CPU','GPU','Other'][i]+'Power';
+      set(key,v(w,' W',1));width(key+'Bar',s.system_w>0&&valid(w)?100*w/s.system_w:0);
+    });
+    set('memoryTitle',v(gb(s.memory_total_bytes),' GiB',1));
+    set('memUsedLarge',v(s.ram_pct,'%',1));width('memUsedBar',s.ram_pct);
+    set('memUsed',v(gb(s.memory_used_bytes),' GiB',1));set('memFree',v(gb(s.memory_available_bytes),' GiB',1));
+    set('swapUsed',v(gb(s.swap_used_bytes),' GiB',1));set('swapTotal',v(gb(s.swap_total_bytes),' GiB',1));
+    set('downloadValue',format('network_rx_bps',s.network_rx_bps));set('uploadValue',format('network_tx_bps',s.network_tx_bps));
+    set('diskTitle',t.dataVolume+' · '+t.free+' '+fmt(gb(s.disk_free_bytes),1)+' / '+v(gb(s.disk_total_bytes),' GiB',1));
+    set('diskRead',format('disk_read_bps',s.disk_read_bps));set('diskWrite',format('disk_write_bps',s.disk_write_bps));
+    draw('performanceChart',page==='system'?['cpu_pct','gpu_pct']:['cpu_pct','gpu_pct','fps']);
+    draw('memoryChart',['ram_pct']);draw('networkChart',['network_rx_bps','network_tx_bps']);draw('diskChart',['disk_read_bps','disk_write_bps']);
+    updateSensors(s);
+  }
+  function updateSensors(s){
+    var cores=el('cores'),rows=el('sensorRows'),values=s.cpu_cores_pct||[];
+    if(cores.children.length!==values.length){
+      cores.textContent='';
+      values.forEach(function(_,i){
+        var b=node('button'),k='core_'+i;
+        b.appendChild(node('span','CPU '+i));b.appendChild(node('strong'));b.appendChild(node('i'));
+        b.onclick=function(){openDetail(k,b);};cores.appendChild(b);
       });
-    } else {
-      var pick=node('select');pick.setAttribute('aria-label',t.clip);
-      systemKeys.forEach(function(k){var opt=node('option',t[k]);opt.value=k;pick.appendChild(opt);});
-      pick.value=selected;pick.onchange=function(){selected=systemSelected=pick.value;render();};sw.appendChild(pick);
     }
-    clock();
+    values.forEach(function(n,i){
+      var b=cores.children[i];b.children[1].textContent=v(n,'%');b.lastChild.style.width=percent(n)+'%';
+    });
+    if(!rows.children.length){
+      sensors.forEach(function(k){
+        var tr=node('tr'),name=node('td'),b=node('button',title(k),'sensor-name');
+        b.onclick=function(){openDetail(k,b);};name.appendChild(b);tr.appendChild(name);
+        for(var i=0;i<4;i++)tr.appendChild(node('td'));
+        rows.appendChild(tr);
+      });
+    }
+    sensors.forEach(function(k,i){
+      var tr=rows.children[i];tr.hidden=!expanded&&i>=4;
+      if(tr.hidden)return;
+      var summary=stats(k),available=valid(s[k]);
+      tr.children[1].textContent=format(k,s[k]);tr.children[2].textContent=format(k,summary.min);tr.children[3].textContent=format(k,summary.max);
+      tr.children[4].textContent=available?(status.demo?'DEMO':t.live):t.unknown;
+      tr.children[4].className=available?'sensor-status':'';
+    });
   }
   function render(){
     if(!paired||isSettings)return;
-    var g=fresh('game')?current.game:{},s=fresh('system')?current.system:{};
-    var next=page==='auto'?(g.active?'game':'idle'):page;
-    if(next!==mode)layout(next);
-    if(mode==='game') {
-      show('times',true);set('times','GPU '+v(g.gpu_ms,' ms',1)+'  ·  '+t.frame_ms+' '+v(g.frame_ms,' ms',1));
-      set('name',g.active?(g.name||t.game):t.noGame);
-      set('source',[g.backend,g.width&&g.height?g.width+'×'+g.height:'',g.pid?'PID '+g.pid:''].filter(Boolean).join(' · '));
-      set('value',fmt(g.fps));set('unit','FPS');set('avg',fmt(g.avg_fps,1));set('low',fmt(g.low1_fps,1));
-    }else{
-      show('times',false);set('name',mode==='idle'?t.idle:t.hw);set('source',s.model||'');set('unit','');
-      if(mode==='system'){set('value',fmt(s.cpu_pct));set('unit','% CPU');set('gpuBrief',v(s.gpu_pct,'%'));set('memBrief',v(s.ram_pct,'%'));}
-      else clock();
-    }
-    updateCards(s);
-    var details=[];
+    endTime=Date.now()+skew+900;
     ['game','system'].forEach(function(k){
-      if(page!==k&&page!=='auto'&&k==='game')return;
-      var x=current[k];
-      if(!fresh(k)&&x.at)details.push(t[k]+': '+t.stale);
-      else if(x.detail)details.push(t[k]+': '+x.detail);
-      else if(x.state&&/error|unavailable|unsupported|ambiguous|denied/i.test(x.state))details.push(t[k]+': '+x.state);
+      latest[k]=fresh(k)?current[k]:{};
+      visible[k]=history[k].filter(function(x){var ts=time(x);return ts>=endTime-span*1000&&ts<=endTime+1500;});
     });
-    set('detail',details.join(' · '));el('detail').title=el('detail').textContent;
-    set('age',!fresh(mode==='game'?'game':'system')?((mode==='game'?current.game:current.system).at?t.stale:t.waiting):'');
-    draw();
+    var g=latest.game,s=latest.system;
+    var next=page==='auto'?(g.active?'game':'idle'):page;
+    var small=window.innerHeight<=520&&window.innerWidth<=900&&window.innerWidth>window.innerHeight;
+    if(next!==mode||small!==smallScreen){
+      mode=next;smallScreen=small;
+      el('monitor').className=next;
+      if(!userLayout){
+        presetHUD(small?'touch':'gaming');
+        focusHUD(small&&next==='game');
+      }
+    }
+    if(mode!=='idle')set('overviewTitle',t.hw);
+    clock();
+    set('device',s.model||status.platform||'MetalPulse '+(status.version||''));
+    set('detail',info('system'));
+    set('updateLabel',fresh('system')?stamp(new Date(time(s))):info('system'));
+    set('footStatus',[transport,t[connState],timeLabel()].filter(Boolean).join(' · '));
+    each('[data-seconds]',function(b){
+      var on=Number(b.dataset.seconds)===span;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));
+    });
+    each('.range-label',function(x){x.textContent=timeLabel();});
+    chartKeys=getComputedStyle(body);
+    if(page!=='system')updateHUD(g,s);
+    if(!focused)updateSystem(s);
+    if(metric)updateDetail();
   }
-  function draw(){
-    var canvas=el('plot'),ctx=canvas.getContext('2d');
-    if(!ctx)return;
-    var w=canvas.clientWidth,h=canvas.clientHeight;
+  function seriesColor(k,multi){
+    if(multi&&k==='fps')return 'green';
+    if(k==='frame_ms'||/_temp_c$/.test(k))return 'amber';
+    if(k==='ram_pct'||/_bytes$/.test(k))return 'blue';
+    if(/^gpu|_tx_|_write_/.test(k))return 'purple';
+    return 'cyan';
+  }
+  // Timestamp-based plots. Missing fields and sampling gaps always break the line.
+  function draw(id,keys,mini){
+    var c=el(id),w=c.clientWidth,h=c.clientHeight;
     if(!w||!h)return;
+    var ctx=c.getContext('2d');if(!ctx)return;
     var scale=Math.min(window.devicePixelRatio||1,2);
-    if(canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)){
-      canvas.width=Math.round(w*scale); canvas.height=Math.round(h*scale);
+    if(c.width!==Math.round(w*scale)||c.height!==Math.round(h*scale)){
+      c.width=Math.round(w*scale);c.height=Math.round(h*scale);
     }
     ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);
-    var key=mode==='game'?'game':'system', end=Date.now()+skew+900, duration=w>480?60000:30000;
-    var unit=selected==='fps'?' FPS':selected.indexOf('_ms')>=0?' ms':selected.indexOf('_pct')>=0?'%':
-      selected.indexOf('_temp')>=0?' °C':selected.indexOf('_mhz')>=0?' MHz':selected==='fan_rpm'?' RPM':' W';
-    var points=history[key].filter(function(d){return time(d)>=end-duration&&time(d)<=end+1000;});
-    var samples=points.filter(function(x){return valid(x[selected]);});
-    var last=fresh(key)?current[key][selected]:null;
-    set('chartName',key==='game'?t[selected]:v(last,unit,1));
-    canvas.setAttribute('aria-label',t[selected]+' · '+v(last,unit,1));
-    show('empty',!samples.length);
-    set('span',duration/1000+(lang==='zh'?' 秒前':'s ago'));
-    var max=unit==='%'?100:1;
-    samples.forEach(function(x){max=Math.max(max,x[selected]);});
-    var quantum=max<=10?2:max<=60?10:max<=200?20:max<=500?50:500;
-    max=Math.ceil(max/quantum)*quantum;
-    var top=9,bottom=h-9,tw=w-35;
-    var tone=selected.indexOf('cpu')===0?'#99c8ff':selected==='ram_pct'?'#c4b0fc':'#8ff4c9';
-    ctx.font=(h>120?'12':'10')+'px sans-serif';
-    ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillStyle='#98a8b7';ctx.lineWidth=1;
-    var divs=h>120?4:2;
-    for(var i=0;i<=divs;i++){
-      var y=Math.round(top+(bottom-top)*i/divs)+.5;
-      ctx.strokeStyle='#29323c';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(tw,y);ctx.stroke();
-      ctx.fillText(String(Math.round((1-i/divs)*max*10)/10),w-1,y);
-    }
-    var gradient=ctx.createLinearGradient(0,0,0,h);
-    // Chromium 61 does not accept CSS #RRGGBBAA in every Canvas path.
-    var rgb=[tone.slice(1,3),tone.slice(3,5),tone.slice(5)].map(function(x){return parseInt(x,16);}).join(',');
-    gradient.addColorStop(0,'rgba('+rgb+',0.27)');gradient.addColorStop(1,'rgba('+rgb+',0)');
-    var segment=[],prev=0;
-    function flush(){
-      if(!segment.length)return;
-      var first=segment[0],last=segment[segment.length-1];
-      ctx.beginPath();ctx.moveTo(first[0],first[1]);
-      segment.slice(1).forEach(function(p){ctx.lineTo(p[0],p[1]);});
-      ctx.lineWidth=2;ctx.lineJoin='round';ctx.strokeStyle=tone;ctx.stroke();
-      ctx.lineTo(last[0],bottom);ctx.lineTo(first[0],bottom);ctx.closePath();ctx.fillStyle=gradient;ctx.fill();
-      ctx.beginPath();ctx.arc(last[0],last[1],2.7,0,Math.PI*2);ctx.fillStyle=tone;ctx.fill();
-      segment=[];
-    }
-    points.forEach(function(d){
-      var at=time(d),n=d[selected];
-      if(!valid(n)||at-prev>(key==='game'?3500:11000))flush();
-      if(valid(n))segment.push([Math.min(tw,tw*(1-(end-at)/duration)),bottom-(bottom-top)*n/max]);
-      prev=at;
+    var top=mini?3:10,bottom=h-(mini?3:17),left=mini?1:34,right=w-5;
+    var count=0,max=0,min=Infinity,divisions=h>=160?4:2;
+    keys.forEach(function(k){
+      var s=stats(k);
+      if(s.count){count+=s.count;max=Math.max(max,s.max);min=Math.min(min,s.min);}
     });
-    flush();
+    if(!mini&&unit(keys[0])==='%')max=Math.max(100,max);
+    var quantum=Math.pow(10,Math.floor(Math.log10(Math.max(1,max))))/5;
+    max=Math.max(1,Math.ceil(max/quantum)*quantum);
+    min=mini&&count?Math.max(0,min-1):0;
+    if(mini&&count)max=Math.max(max,min+2);
+    var muted=chartKeys.getPropertyValue('--muted').trim();
+    if(!mini){
+      ctx.font='10px -apple-system, sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillStyle=muted;
+      ctx.strokeStyle=chartKeys.getPropertyValue('--line').trim();
+      for(var i=0;i<=divisions;i++){
+        var y=Math.round(top+(bottom-top)*i/divisions)+.5,n=max*(1-i/divisions);
+        ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
+        var label=n>=1e9?fmt(n/1e9,1)+'G':n>=1e6?fmt(n/1e6,1)+'M':n>=1000?fmt(n/1000,1)+'k':fmt(n,n%1?1:0);
+        ctx.fillText(label,left-5,y,left-5);
+      }
+      ctx.fillText(t.now,right,h-5);ctx.textAlign='left';ctx.fillText('−'+timeLabel(),left,h-5);
+      if(!count){ctx.textAlign='center';ctx.fillText(t.unknown,(left+right)/2,h/2);}
+    }
+    c._plot={left:left,right:right,keys:keys};
+    c.setAttribute('aria-label',keys.map(function(k){return title(k)+' '+format(k,latest[source(k)][k]);}).join(', '));
+    keys.forEach(function(k){
+      var group=source(k),color=chartKeys.getPropertyValue('--'+seriesColor(k,keys.length>1)).trim();
+      var gradient=ctx.createLinearGradient(0,top,0,bottom);
+      var rgb=[1,3,5].map(function(i){return parseInt(color.slice(i,i+2),16);}).join(',');
+      gradient.addColorStop(0,'rgba('+rgb+',0.19)');gradient.addColorStop(1,'rgba('+rgb+',0.01)');
+      var points=[],prev=0;
+      function flush(){
+        if(!points.length)return;
+        var first=points[0],last=points[points.length-1];
+        ctx.beginPath();ctx.moveTo(first[0],first[1]);
+        for(var m=1;m<points.length;m++)ctx.lineTo(points[m][0],points[m][1]);
+        ctx.lineWidth=mini?1.5:1.8;ctx.lineJoin='round';ctx.strokeStyle=color;ctx.stroke();
+        ctx.lineTo(last[0],bottom);ctx.lineTo(first[0],bottom);ctx.closePath();ctx.fillStyle=gradient;ctx.fill();
+        ctx.beginPath();ctx.arc(last[0],last[1],mini?1.8:2.6,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();points=[];
+      }
+      visible[group].forEach(function(x){
+        var at=time(x),n=x[k];
+        var maxGap=span>=900?Math.max(26000,span*1000/100):group==='game'?3500:11000;
+        if(!valid(n)||at-prev>maxGap)flush();
+        if(valid(n))points.push([left+(right-left)*Math.min(1,1-(endTime-at)/(span*1000)),bottom-(bottom-top)*(n-min)/(max-min)]);
+        prev=at;
+      });
+      flush();
+    });
+  }
+  function inspectChart(c,e){
+    var plot=c._plot;if(!plot)return;
+    var x=e.clientX-c.getBoundingClientRect().left;
+    var at=endTime-span*1000*(plot.right-x)/(plot.right-plot.left);
+    var lines=[];
+    plot.keys.forEach(function(k){
+      var nearest,dist=Math.max(2050,span*1000/140);
+      visible[source(k)].forEach(function(sample){
+        var d=Math.abs(time(sample)-at);if(d<dist){dist=d;nearest=sample;}
+      });
+      if(nearest&&valid(nearest[k]))lines.push(stamp(new Date(time(nearest)))+'  '+title(k)+'  '+format(k,nearest[k]));
+    });
+    var tip=el('tooltip');show('tooltip',lines.length>0);set('tooltip',lines.join('\n'));
+    tip.style.left=Math.max(4,Math.min(e.clientX+10,window.innerWidth-tip.offsetWidth-5))+'px';
+    tip.style.top=Math.max(4,e.clientY-tip.offsetHeight-12)+'px';
   }
   var update=null,updateBusy=false,updateReading=false,dirty=false,approval='',restarting=0,renewTimer;
   function actionAllowed(x){
@@ -439,8 +720,8 @@
   el('rotate').onclick=function(){pairing(false);};
   el('revoke').onclick=function(){pairing(true);};
 
-  buildCards();start();
-  window.addEventListener('resize',function(){if(!isSettings && paired)draw();});
+  initUI();start();
+  window.addEventListener('resize',function(){if(!isSettings && paired)render();});
   setInterval(function(){
     if(!paired||isSettings)return;
     clock();

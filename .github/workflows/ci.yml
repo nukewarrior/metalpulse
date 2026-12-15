@@ -74,3 +74,4 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/mp-ui" --ignore-scripts --no-audit --no-fund --no-save playwright@1.56.1
           "$RUNNER_TEMP/mp-ui/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/mp-ui/node_modules" node internal/dashboard/tests/browser.cjs
+          NODE_PATH="$RUNNER_TEMP/mp-ui/node_modules" node scripts/browser-smoke.cjs "$RUNNER_TEMP/metalpulse"

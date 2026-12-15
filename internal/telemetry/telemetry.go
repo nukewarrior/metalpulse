@@ -104,9 +104,40 @@ func demo(ctx context.Context, emit sink) {
 			emit("game", fields{"state": "demo", "active": false, "detail": "Simulated standby"})
 			avg = nil
 		} else {
-			emit("game", fields{"state": "demo", "detail": "Synthetic data", "active": true, "pid": 100, "name": "MetalPulse Demo", "backend": "Metal", "width": 1920, "height": 1080, "fps": round(fps), "avg_fps": avg.add(fps, 1), "low1_fps": low1(trace), "gpu_ms": round(9 + math.Cos(x/3)), "frame_ms": round(1000 / fps)})
+			frame, gpu, cpu := 1000/fps, 9+math.Cos(x/3), 4+math.Sin(x/5)
+			count := int(math.Round(fps))
+			emit("game", fields{
+				"state": "demo", "detail": "Synthetic data", "active": true,
+				"pid": 100, "name": "MetalPulse Demo", "backend": "Metal", "layer": "demo",
+				"width": 1920, "height": 1080, "fps": round(fps), "avg_fps": avg.add(fps, 1),
+				"low1_fps": low1(trace), "gpu_ms": round(gpu), "cpu_ms": round(cpu),
+				"frame_ms": round(frame), "runtime_seconds": i % 60,
+				"hud": fields{
+					"active_seconds": 1, "presented_frames": count,
+					"interval_count": count - 1, "interval_min_ms": round(frame - .8), "interval_max_ms": round(frame + 6.8), "interval_stddev_ms": .86,
+					"gpu_total_ms": round(gpu * float64(count)), "gpu_count": count, "gpu_min_ms": round(gpu - .7), "gpu_max_ms": round(gpu + 1.2),
+					"cpu_count": count, "cpu_min_ms": round(cpu - .5), "cpu_max_ms": round(cpu + .8),
+				},
+			})
 		}
-		emit("system", fields{"state": "demo", "detail": "Synthetic data", "cpu_pct": round(48 + 12*math.Sin(x/4)), "gpu_pct": round(81 + 10*math.Cos(x/7)), "cpu_temp_c": round(67 + math.Sin(x/5)*4), "gpu_temp_c": round(63 + math.Cos(x/6)*3), "cpu_w": round(12 + math.Sin(x)), "gpu_w": round(19 + math.Cos(x)), "cpu_mhz": round(3150 + 50*math.Cos(x)), "gpu_mhz": round(1340 + 40*math.Sin(x)), "memory_used_bytes": int64((13 + math.Sin(x/9)) * (1 << 30)), "memory_total_bytes": int64(24 << 30), "fan_rpm": round(2000 + 300*math.Sin(x/8)), "system_w": round(44 + 3*math.Cos(x/8))})
+		const gib = 1 << 30
+		used := int64((13 + math.Sin(x/9)) * gib)
+		cores := make([]float64, 8)
+		for k := range cores {
+			cores[k] = round(48 + 12*math.Sin(x/4) + 22*math.Cos(x/3+float64(k)*math.Pi/4))
+		}
+		emit("system", fields{
+			"state": "demo", "detail": "Synthetic data", "cpu_pct": round(48 + 12*math.Sin(x/4)), "cpu_cores_pct": cores,
+			"gpu_pct": round(81 + 10*math.Cos(x/7)), "cpu_temp_c": round(67 + math.Sin(x/5)*4), "gpu_temp_c": round(63 + math.Cos(x/6)*3),
+			"cpu_w": round(12 + math.Sin(x)), "gpu_w": round(19 + math.Cos(x)), "cpu_mhz": round(3150 + 50*math.Cos(x)), "gpu_mhz": round(1340 + 40*math.Sin(x)),
+			"memory_used_bytes": used, "memory_total_bytes": 24 * gib, "memory_available_bytes": 24*gib - used,
+			"memory_anonymous_bytes": used - 4*gib, "memory_wired_bytes": 3 * gib, "memory_compressed_bytes": gib,
+			"swap_used_bytes": gib / 8, "swap_total_bytes": gib, "uptime_seconds": 3600 + i,
+			"fan_rpm": round(2000 + 300*math.Sin(x/8)), "system_w": round(44 + 3*math.Cos(x/8)),
+			"network_rx_bps": int64(4e6 + 2e6*math.Sin(x/2)), "network_tx_bps": int64(8e5 + 5e5*math.Cos(x/4)),
+			"disk_total_bytes": 500 * gib, "disk_free_bytes": 119 * gib,
+			"disk_read_bps": int64(24e6 + 22e6*math.Cos(x/1.5)), "disk_write_bps": int64(8e6 + 6e6*math.Sin(x/4)),
+		})
 		select {
 		case <-ctx.Done():
 			return

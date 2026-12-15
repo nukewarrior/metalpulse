@@ -4,7 +4,7 @@
 
 **在另一块屏幕上看 Mac 的游戏性能。** 面向 Apple Silicon 的单文件命令行工具，自带实时 Web 仪表盘、REST API 和 WebSocket。不录屏、不镜像、不注入游戏，不需要给手机或音箱安装客户端。
 
-> 当前开发展示可以由 `--demo` 查看。实时 Metal 指标依赖系统的 `metalperftrace`，主要面向 macOS 27；没有相应数据源时显示「—」，不是 0。M5 + CrossOver 的 D3DMetal / DXMT、LX04 实机和性能目标需通过[验收清单](docs/acceptance.md)，不要把 CI 或模拟数据当成通过实机验收。
+> 实时 Metal 指标来自系统的 `metalperftrace`，主要面向 macOS 27。没有相应数据源时显示「—」，不是 0。可用 `--demo` 试用模拟界面。
 
 ## 启动
 
@@ -15,7 +15,7 @@ chmod +x ./metalpulse
 ./metalpulse
 ```
 
-打开终端里的本地地址（默认 `http://127.0.0.1:8765/auto`）。`/game` 看游戏，`/system` 看硬件，`/auto` 在游戏与时钟/硬件之间切换，`/settings` 管理更新。命令行 `--help` 列出选项；`version` 和 `licenses` 分别显示版本和第三方许可。
+打开 [总览](http://127.0.0.1:8765/)。桌面一屏看当前值和趋势；点击指标进入详情。打开 [MetalHUD](http://127.0.0.1:8765/game) 可选择 HUD Overlay（原生叠加风格）、Gaming（游戏指标和趋势）、Debug Lab（采集到的调试计数）或 Touch 800×480（小屏专注模式）。`/system` 看硬件，`/auto` 在游戏与时钟/硬件之间切换，`/settings` 管理更新。命令行 `--help` 列出选项；`version` 和 `licenses` 分别显示版本和第三方许可。
 
 局域网需要显式开启。终端会显示可用地址；如果只有一个候选接口可用 `auto`：
 
@@ -32,7 +32,7 @@ chmod +x ./metalpulse
 - 游戏：FPS、窗口平均 FPS、真实逐帧来源可用时的 1% Low、GPU 耗时、帧间隔、分辨率、进程/后端和趋势。没有统计有效来源时不从每秒 FPS 倒推低帧或分位数。
 - 硬件：CPU/GPU 使用率、温度、功率、频率、内存、风扇与整机功率；具体硬件与 macOS 版本能否提供数据取决于传感器。GPU 硬件负载不是游戏进程负载。
 - 后端根据可见信号判断，不能证明时显示未知；不写游戏目录、不启用游戏 HUD、不请求提权。使用已有的逐帧日志时才传 `--pid … --frame-log /path/to/hud.log`。
-- API 无读取者时暂停采集。历史保存在有上限的内存环形缓冲区，退出不落盘。
+- API 无读取者时暂停采集。历史保存在有上限的内存缓冲区，退出不落盘。较长时间范围用 12 秒归档点表示，只显示实际采到的历史。
 
 高级选项可存成 JSON（默认 `~/Library/Application Support/MetalPulse/config.json`），命令行覆盖配置文件。示例：`{"port":8765,"idle_seconds":15,"history_samples":300,"disable_auto_check":false}`。
 

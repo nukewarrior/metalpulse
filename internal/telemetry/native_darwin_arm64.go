@@ -83,13 +83,13 @@ func (m *mach) sample(f fields, sec int) {
 		f["memory_total_bytes"] = m.total
 		delete(f, "memory_used_bytes")
 		delete(f, "memory_available_bytes")
+		delete(f, "memory_wired_bytes")
+		delete(f, "memory_compressed_bytes")
+		delete(f, "memory_anonymous_bytes")
 		n := uint32(64)
 		var vm [64]uint32
 		if m.vm(m.host, 4, &vm, &n) == 0 && n >= 36 {
-			if used, ok := memoryUsed(vm, m.page, m.total); ok {
-				f["memory_used_bytes"] = used
-				f["memory_available_bytes"] = m.total - used
-			}
+			memoryParts(f, vm, m.page, m.total)
 		}
 	}
 }
@@ -215,6 +215,11 @@ func sensorLoop(w io.Writer) {
 		return
 	}
 	basic := os.Getenv("METALPULSE_BASIC_SENSORS") == "1"
+	var extra overview
+	if !basic {
+		extra.open(lib, m.host)
+		defer extra.storage.close()
+	}
 	var s smc
 	smcOK := !basic && s.open(lib)
 	if smcOK {
@@ -242,6 +247,9 @@ func sensorLoop(w io.Writer) {
 	parent := os.Getppid()
 	for sec := 0; parent > 1 && os.Getppid() == parent; sec++ {
 		m.sample(f, sec)
+		if !basic {
+			extra.sample(f, sec)
+		}
 		if smcOK && sec%5 == 0 {
 			s.sample(f)
 		}

@@ -44,6 +44,10 @@ type snapshot struct {
 	Game   sample `json:"game"`
 	System sample `json:"system"`
 }
+type snapshotHistory struct {
+	Game   []sample `json:"game"`
+	System []sample `json:"system"`
+}
 type ring struct {
 	nodes       []sample
 	next, count int
@@ -66,19 +70,20 @@ func (r *ring) slice() []sample {
 }
 
 type Service struct {
-	cfg          Config
-	mu           sync.Mutex
-	latest       snapshot
-	gameKey      string
-	game, system ring
-	last         atomic.Int64
-	clients      atomic.Int32
-	code         string
-	expires      time.Time
-	failures     int
-	sessions     map[string]time.Time
-	done         chan struct{}
-	closeOnce    sync.Once
+	cfg                        Config
+	mu                         sync.Mutex
+	latest                     snapshot
+	gameKey                    string
+	game, system               ring
+	gameArchive, systemArchive archive
+	last                       atomic.Int64
+	clients                    atomic.Int32
+	code                       string
+	expires                    time.Time
+	failures                   int
+	sessions                   map[string]time.Time
+	done                       chan struct{}
+	closeOnce                  sync.Once
 }
 
 func New(cfg Config) *Service {
@@ -95,6 +100,7 @@ func New(cfg Config) *Service {
 		cfg.History = 3600
 	}
 	s := &Service{cfg: cfg, game: ring{nodes: make([]sample, cfg.History)}, system: ring{nodes: make([]sample, cfg.History)}, sessions: make(map[string]time.Time), done: make(chan struct{})}
+	s.gameArchive, s.systemArchive = newArchive(cfg.History), newArchive(cfg.History)
 	s.latest = snapshot{Game: sample{"state": "waiting"}, System: sample{"state": "waiting"}}
 	if cfg.LAN.IsValid() {
 		if err := s.rotate(false); err != nil {
@@ -116,22 +122,26 @@ func (s *Service) Emit(kind string, values map[string]any) {
 	for k, v := range values {
 		m[k] = v
 	}
-	m["at"] = time.Now().UTC().Format(time.RFC3339Nano)
+	now := time.Now().UTC()
+	m["at"] = now.Format(time.RFC3339Nano)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if kind == "game" {
 		if pid := m["pid"]; pid != nil {
 			key := fmt.Sprint(pid, ":", m["layer"], ":", m["name"])
 			if s.gameKey != "" && key != s.gameKey {
-				s.game.next, s.game.count = 0, 0
+				s.game.reset()
+				s.gameArchive.reset()
 			}
 			s.gameKey = key
 		}
 		s.latest.Game = m
 		s.game.push(m)
+		s.gameArchive.add(now, m)
 	} else {
 		s.latest.System = m
 		s.system.push(m)
+		s.systemArchive.add(now, m)
 	}
 }
 func (s *Service) current() snapshot { s.mu.Lock(); defer s.mu.Unlock(); return s.latest }
@@ -361,11 +371,21 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.touch()
 		JSON(w, 200, s.current().System)
 	case "/api/history":
+		seconds, limit, err := queryHistory(r.URL.Query())
+		if err != nil {
+			Fail(w, 400, err.Error())
+			return
+		}
 		s.touch()
 		s.mu.Lock()
-		data := map[string][]sample{"game": s.game.slice(), "system": s.system.slice()}
+		game, system := s.game.slice(), s.system.slice()
+		var oldGame, oldSystem []sample
+		if seconds > 0 {
+			oldGame, oldSystem = s.gameArchive.slice(), s.systemArchive.slice()
+		}
 		s.mu.Unlock()
-		JSON(w, 200, data)
+		now := time.Now()
+		JSON(w, 200, snapshotHistory{Game: selectHistory(game, oldGame, now, seconds, limit), System: selectHistory(system, oldSystem, now, seconds, limit)})
 	case "/ws":
 		s.websocket(w, r)
 	default:

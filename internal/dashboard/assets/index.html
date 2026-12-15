@@ -3,23 +3,38 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a0e12">
+<meta name="theme-color" content="#080d14">
 <title>MetalPulse</title>
 <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/style.css">
 <script defer src="/assets/app.js"></script>
 </head>
 <body>
-<div class="shell">
-  <header>
-    <a class="brand" href="/auto" aria-label="MetalPulse"><img src="/assets/mark.svg" width="30" height="30" alt=""><span>MetalPulse</span></a>
-    <nav aria-label="MetalPulse">
-      <a href="/auto" data-t="auto"></a><a href="/game" data-t="game"></a><a href="/system" data-t="system"></a>
-      <a href="/settings" id="prefs"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg><span data-t="settings"></span><i id="notify" hidden></i></a>
-    </nav>
-    <div class="network"><b id="demo" data-t="demo" hidden></b><span class="connection" id="conn" role="status" data-t="connecting"></span><button type="button" id="lang" aria-label="中文 / English">EN</button></div>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 16.5 9.2 5l3.1 7 2.1-4.2L20 18H4Z" stroke="#07121e" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 16.5h8" stroke="#07121e" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+      <div><div class="brand-name">METALPULSE</div><div class="brand-sub">MAC PERFORMANCE MONITOR</div></div>
+    </div>
+    <div class="top-actions">
+      <div class="device-pill"><span class="device-dot"></span><span id="device">MetalPulse</span></div>
+      <div class="live-pill" id="livePill"><span class="live-dot"></span><strong id="demo" data-t="demo" hidden></strong><span id="conn" role="status" data-t="connecting"></span></div>
+      <button class="icon-btn" id="lang" aria-label="中文 / English">EN</button>
+      <button class="icon-btn" id="themeBtn" title="Theme" aria-label="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"/></svg></button>
+      <button class="mode-btn" id="compactBtn" title="Compact">▣ Compact</button>
+      <button class="icon-btn" id="fullscreenBtn" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+    </div>
   </header>
-
+  <nav class="nav" aria-label="MetalPulse">
+    <a href="/" data-section="overview">Overview</a>
+    <a href="/game" data-section="metalhud">MetalHUD</a>
+    <a href="/system" data-section="performance">Performance</a>
+    <a href="/#sensors" data-section="sensors">Sensors</a>
+    <a href="/#network" data-section="network">Network &amp; Disk</a>
+    <a href="/auto" data-t="auto"></a>
+    <a href="/settings" id="prefs"><span data-t="settings"></span><i id="notify" hidden></i></a>
+    <div class="nav-right" id="host">LOCAL WEB DASHBOARD</div>
+  </nav>
   <noscript>MetalPulse 需要 JavaScript。Please enable JavaScript.</noscript>
   <section class="pair card" id="pair" hidden>
     <h1 data-t="pairTitle"></h1>
@@ -33,25 +48,186 @@
   </section>
 
   <main id="monitor" hidden>
-    <div class="intro">
-      <h1 id="name">MetalPulse</h1><span class="dim" id="source"></span><span id="age"></span>
+  <section id="overview">
+    <div class="page-heading">
+      <div><div class="eyebrow">SYSTEM OVERVIEW / 01</div><h1 id="overviewTitle" data-t="hw"></h1><div class="subheading" id="detail"></div></div>
+      <div class="heading-meta"><div class="refresh-state"><span id="transport"></span><span id="updateLabel"></span></div><span id="clock"></span></div>
     </div>
-    <section id="top">
-      <div class="hero card">
-        <div id="headline">
-          <div id="valueBlock"><strong id="value">—</strong><em id="unit"></em></div>
-          <div id="summary"></div>
-        </div>
-        <div id="times" hidden></div>
-        <div class="legend"><span id="chartName"></span><div class="switch" id="switch"></div></div>
-        <div class="canvas"><canvas id="plot" role="img" aria-label="History"></canvas><span id="empty" data-t="waiting"></span></div>
-        <div class="axis"><span id="span"></span><span data-t="now"></span></div>
+    <div class="metrics">
+      <article class="card metric-card cpu" data-metric="cpu_pct" tabindex="0" role="button">
+        <div class="metric-head"><span>CPU LOAD</span><span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg></span></div>
+        <div class="metric-value-row"><span class="metric-value" id="cpuValue">—</span><span class="metric-unit">%</span></div><canvas class="sparkline" id="cpuSpark"></canvas>
+        <div class="metric-foot"><span id="cpu_pctInfo"></span><strong id="cpu_pctDelta"></strong></div>
+      </article>
+      <article class="card metric-card gpu" data-metric="gpu_pct" tabindex="0" role="button">
+        <div class="metric-head"><span>GPU UTILIZATION</span><span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h3v6H7zm7 0h3v6h-3zM8 2v3m8-3v3M8 19v3m8-3v3"/></svg></span></div>
+        <div class="metric-value-row"><span class="metric-value" id="gpuValue">—</span><span class="metric-unit">%</span></div><canvas class="sparkline" id="gpuSpark"></canvas>
+        <div class="metric-foot"><span id="gpu_pctInfo"></span><strong id="gpu_pctDelta"></strong></div>
+      </article>
+      <article class="card metric-card memory" data-metric="ram_pct" tabindex="0" role="button">
+        <div class="metric-head"><span>MEMORY USAGE</span><span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 10v4m4-4v4m4-4v4m4-4v4M7 4v3m10-3v3m-10 10v3m10-3v3"/></svg></span></div>
+        <div class="metric-value-row"><span class="metric-value" id="memoryValue">—</span><span class="metric-unit">%</span></div><canvas class="sparkline" id="memorySpark"></canvas>
+        <div class="metric-foot"><span id="ram_pctInfo"></span><strong id="ram_pctDelta"></strong></div>
+      </article>
+      <article class="card metric-card thermal" data-metric="cpu_temp_c" tabindex="0" role="button">
+        <div class="metric-head"><span>CPU TEMPERATURE</span><span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 14.8V5a3 3 0 0 0-6 0v9.8a5 5 0 1 0 6 0Z"/><path d="M11 8v9"/></svg></span></div>
+        <div class="metric-value-row"><span class="metric-value" id="tempValue">—</span><span class="metric-unit">°C</span></div><canvas class="sparkline" id="tempSpark"></canvas>
+        <div class="metric-foot"><span id="cpu_temp_cInfo"></span><strong id="cpu_temp_cDelta"></strong></div>
+      </article>
+    </div>
+  </section>
+  <section class="metalhud-section" id="metalhud" data-preset="gaming">
+    <div class="metal-section-heading">
+      <div>
+        <div class="eyebrow">GAME TELEMETRY / 02</div>
+        <h1>MetalHUD</h1>
+        <div class="subheading" id="gameDetail"></div>
       </div>
-      <div id="cards"></div>
-    </section>
-    <div class="details" id="detail" role="status"></div>
-  </main>
+      <div class="metal-heading-actions">
+        <span class="sim-badge" id="hudFeed"></span>
+        <button class="mode-btn" id="hudFocusBtn" data-t="focus"></button>
+      </div>
+    </div>
+    <div class="card metal-shell">
+      <div class="metal-shell-top">
+        <div class="game-ident">
+          <div class="game-icon" aria-hidden="true">MP</div>
+          <div class="game-ident-copy">
+            <strong id="metalGameName">—</strong>
+            <span id="metalProcess"></span>
+          </div>
+        </div>
+        <div class="game-meta">
+          <div><small data-t="backend"></small><strong id="metalBackend">—</strong></div>
+          <div><small data-t="resolution"></small><strong id="metalResolution">—</strong></div>
+          <span class="session-state" id="sessionState"></span>
+        </div>
+      </div>
+      <div class="preset-row">
+        <div class="preset-label"><span>DISPLAY PRESET</span><small data-t="density"></small></div>
+        <div class="preset-buttons" role="group" aria-label="MetalHUD">
+          <button class="preset-btn" data-hud-preset="overlay"><strong>01</strong><span>HUD Overlay</span><small data-t="overlay"></small></button>
+          <button class="preset-btn active" data-hud-preset="gaming"><strong>02</strong><span>Gaming</span><small data-t="gaming"></small></button>
+          <button class="preset-btn" data-hud-preset="debug"><strong>03</strong><span>Debug Lab</span><small data-t="debug"></small></button>
+          <button class="preset-btn" data-hud-preset="touch"><strong>04</strong><span>Touch 800×480</span><small data-t="touch"></small></button>
+      </div>
 
+      </div>
+      <div class="metal-primary-grid">
+        <article class="metal-stat-card fps-hero" role="button" tabindex="0" data-metric="fps">
+          <div class="metal-stat-label">REALTIME FPS</div>
+          <div class="metal-stat-value"><strong id="metalFps">—</strong><small>FPS</small></div>
+          <div class="metal-stat-foot"><span data-t="fps"></span><b id="fpsDelta"></b></div>
+          <div class="metal-mini-line"><canvas id="metalFpsMini"></canvas></div>
+        </article>
+        <article class="metal-stat-card" role="button" tabindex="0" data-metric="avg_fps">
+          <div class="metal-stat-label">AVERAGE FPS</div>
+          <div class="metal-stat-value"><strong id="metalAvgFps">—</strong><small>FPS</small></div>
+          <div class="metal-stat-foot"><span data-t="avg_fps"></span><b id="avg_fpsDelta"></b></div>
+        </article>
+        <article class="metal-stat-card" role="button" tabindex="0" data-metric="low1_fps">
+          <div class="metal-stat-label">1% LOW</div>
+          <div class="metal-stat-value"><strong id="metalLowFps">—</strong><small>FPS</small></div>
+          <div class="metal-stat-foot"><span data-t="low1_fps"></span><b id="low1_fpsDelta"></b></div>
+        </article>
+        <article class="metal-stat-card accent-purple" role="button" tabindex="0" data-metric="gpu_ms">
+          <div class="metal-stat-label">GPU TIME</div>
+          <div class="metal-stat-value"><strong id="metalGpuTime">—</strong><small>ms</small></div>
+          <div class="metal-stat-foot"><span data-t="gpu_ms"></span><b id="gpu_msDelta"></b></div>
+        </article>
+        <article class="metal-stat-card accent-amber" role="button" tabindex="0" data-metric="frame_ms">
+          <div class="metal-stat-label">FRAME TIME</div>
+          <div class="metal-stat-value"><strong id="metalFrameTime">—</strong><small>ms</small></div>
+          <div class="metal-stat-foot"><span data-t="frame_ms"></span><b id="frame_msDelta"></b></div>
+        </article>
+      </div>
+
+      <div class="metal-secondary-grid">
+        <div class="metal-secondary-card" role="button" tabindex="0" data-metric="cpu_pct"><span>CPU USAGE</span><strong id="hud_cpu_pct">—</strong><small data-t="system"></small></div>
+        <div class="metal-secondary-card purple" role="button" tabindex="0" data-metric="gpu_pct"><span>GPU USAGE</span><strong id="hud_gpu_pct">—</strong><small data-t="system"></small></div>
+        <div class="metal-secondary-card amber" role="button" tabindex="0" data-metric="cpu_temp_c"><span>CPU TEMP</span><strong id="hud_cpu_temp_c">—</strong><small data-t="system"></small></div>
+        <div class="metal-secondary-card amber" role="button" tabindex="0" data-metric="gpu_temp_c"><span>GPU TEMP</span><strong id="hud_gpu_temp_c">—</strong><small data-t="system"></small></div>
+        <div class="metal-secondary-card green" role="button" tabindex="0" data-metric="cpu_w"><span>CPU POWER</span><strong id="hud_cpu_w">—</strong><small data-t="system"></small></div>
+        <div class="metal-secondary-card green" role="button" tabindex="0" data-metric="gpu_w"><span>GPU POWER</span><strong id="hud_gpu_w">—</strong><small data-t="system"></small></div>
+      </div>
+
+      <div class="metal-chart-grid">
+        <div class="metal-chart-card" role="button" tabindex="0" data-metric="fps">
+          <div class="metal-chart-head"><div><strong>FPS HISTORY</strong><small data-t="fps"></small></div><span id="metalFpsChartNow">—</span></div>
+          <div class="metal-chart-wrap"><canvas id="metalFpsChart"></canvas></div>
+          <div class="metal-chart-legend"><i class="fps-dot"></i> FPS<span class="range-label"></span></div>
+        </div>
+        <div class="metal-chart-card" role="button" tabindex="0" data-metric="gpu_ms">
+          <div class="metal-chart-head"><div><strong>GPU TIME</strong><small data-t="gpu_ms"></small></div><span id="metalGpuChartNow">—</span></div>
+          <div class="metal-chart-wrap"><canvas id="metalGpuChart"></canvas></div>
+          <div class="metal-chart-legend"><i class="gpu-dot"></i> ms<span class="range-label"></span></div>
+        </div>
+        <div class="metal-chart-card" role="button" tabindex="0" data-metric="frame_ms">
+          <div class="metal-chart-head"><div><strong>FRAME PACING</strong><small data-t="frame_ms"></small></div><span id="metalFrameChartNow">—</span></div>
+          <div class="metal-chart-wrap"><canvas id="metalFrameChart"></canvas></div>
+          <div class="metal-chart-legend"><i class="frame-dot"></i> ms<span class="range-label"></span></div>
+        </div>
+      </div>
+      <div class="metal-debug-grid" id="debugFields"></div>
+      <div class="metal-note"><span>ⓘ</span><div data-t="missing"></div></div>
+    </div>
+  </section>
+  <section class="content-grid" id="performance">
+    <div class="card panel">
+      <div class="panel-header"><div><div class="panel-title">Performance timeline</div><div class="panel-caption" data-t="timeline"></div></div><div class="panel-tools" id="ranges"></div></div>
+      <div class="chart-wrap"><canvas id="performanceChart" aria-label="CPU, GPU, FPS"></canvas></div>
+      <div class="legend"><span><i class="cyan"></i>CPU %</span><span><i class="purple"></i>GPU %</span><span id="fpsLegend"><i class="green"></i>FPS</span><span class="range-label"></span></div>
+    </div>
+    <div class="side-stack">
+      <div class="card panel">
+        <div class="panel-header"><div><div class="panel-title">Thermal overview</div><div class="panel-caption" data-t="thermal"></div></div></div>
+        <div class="thermal-layout"><div class="ring"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="40"/><circle class="progress" id="thermalRing" cx="50" cy="50" r="40"/></svg><div class="ring-center"><strong id="thermalRingValue">—</strong><small>CPU TEMP</small></div></div>
+          <div class="thermal-stats">
+            <div class="thermal-row"><span data-t="gpu_temp_c"></span><strong id="gpuTemp"></strong></div>
+            <div class="thermal-row"><span data-t="fan"></span><strong id="fanSpeed"></strong></div>
+            <div class="thermal-row"><span data-t="uptime"></span><strong id="uptime"></strong></div>
+          </div>
+        </div>
+      </div>
+      <div class="card panel">
+        <div class="panel-header"><div><div class="panel-title">Power consumption</div><div class="panel-caption" data-t="system_w"></div></div></div>
+        <div class="power-layout"><div class="power-number"><span id="powerValue">—</span><small> W</small></div><div class="power-breakdown">
+          <div class="power-line"><div class="power-label"><span>CPU</span><span id="CPUPower"></span></div><div class="bar"><span id="CPUPowerBar"></span></div></div>
+          <div class="power-line"><div class="power-label"><span>GPU</span><span id="GPUPower"></span></div><div class="bar"><span id="GPUPowerBar"></span></div></div>
+          <div class="power-line"><div class="power-label"><span>Other</span><span id="OtherPower"></span></div><div class="bar"><span id="OtherPowerBar"></span></div></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+  <section class="bottom-grid" id="network">
+    <div class="card panel">
+      <div class="panel-header"><div><div class="panel-title">Memory usage</div><div class="panel-caption" id="memoryTitle"></div></div><span class="big-inline" id="memUsedLarge"></span></div>
+      <div class="memory-bar"><span id="memUsedBar"></span></div>
+      <div class="memory-legend">
+        <div><i class="blue"></i><span data-t="used"></span><strong id="memUsed"></strong></div>
+        <div><i class="green"></i><span data-t="free"></span><strong id="memFree"></strong></div>
+        <div><i class="purple"></i>Swap<strong id="swapUsed"></strong></div>
+        <div><i class="amber"></i><span data-t="total"></span><strong id="swapTotal"></strong></div>
+      </div>
+      <div class="small-chart"><canvas id="memoryChart"></canvas></div>
+    </div>
+    <div class="card panel">
+      <div class="panel-header"><div><div class="panel-title">Network throughput</div><div class="panel-caption" data-t="network"></div></div></div>
+      <div class="dual-stats"><div>↓ DOWNLOAD<strong id="downloadValue"></strong></div><div>↑ UPLOAD<strong id="uploadValue"></strong></div></div>
+      <div class="small-chart"><canvas id="networkChart"></canvas></div>
+    </div>
+    <div class="card panel">
+      <div class="panel-header"><div><div class="panel-title">Disk activity</div><div class="panel-caption" id="diskTitle"></div></div></div>
+      <div class="dual-stats"><div>READ<strong id="diskRead"></strong></div><div>WRITE<strong id="diskWrite"></strong></div></div>
+      <div class="small-chart"><canvas id="diskChart"></canvas></div>
+    </div>
+  </section>
+  <section class="card panel sensors-panel" id="sensors">
+    <div class="panel-header"><div><div class="panel-title">Sensor status</div><div class="panel-caption" data-t="sensorNote"></div></div><button class="range-btn active" id="allSensors" data-t="allSensors"></button></div>
+    <div id="cores"></div>
+    <div class="table-wrap"><table class="sensor-table"><thead><tr><th>COMPONENT</th><th>CURRENT</th><th>MIN</th><th>MAX</th><th>STATUS</th></tr></thead><tbody id="sensorRows"></tbody></table></div>
+  </section>
+  </main>
   <main id="settings" hidden>
     <div class="intro"><h1 data-t="updateTitle"></h1><span id="platform"></span></div>
     <aside id="lock" data-t="lock" hidden></aside>
@@ -91,7 +267,21 @@
       </section>
     </div>
   </main>
-  <footer><span id="host">MetalPulse</span><span id="transport"></span></footer>
+  <footer class="footer"><span>METALPULSE</span><span id="footStatus"></span><span id="footDemo" hidden>SIMULATED FEED</span></footer>
 </div>
+<div class="overlay" id="detailOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="detail-modal">
+    <div class="modal-top"><div><div class="eyebrow">COMPONENT DETAILS</div><div class="modal-title" id="modalTitle"></div><div class="modal-sub" id="modalSub"></div></div><button class="icon-btn" id="closeModal" aria-label="Close">✕</button></div>
+    <div class="modal-value" id="modalValue"></div>
+    <div class="panel-tools" id="modalRanges"></div>
+    <div class="modal-chart"><canvas id="detailChart"></canvas></div>
+    <div class="modal-stats">
+      <div class="modal-stat"><span>AVERAGE</span><strong id="modalAvg"></strong></div>
+      <div class="modal-stat"><span>PEAK</span><strong id="modalPeak"></strong></div>
+      <div class="modal-stat"><span>MINIMUM</span><strong id="modalMin"></strong></div>
+    </div>
+  </div>
+</div>
+<div id="tooltip" hidden></div>
 </body>
 </html>

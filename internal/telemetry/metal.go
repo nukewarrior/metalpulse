@@ -21,6 +21,8 @@ type layer struct {
 	name, id, backend        string
 	fps, gpu, frame, seconds float64
 	hasGPU                   bool
+	cpu                      float64
+	hud                      fields
 	index                    int
 }
 
@@ -108,8 +110,9 @@ func parseTrace(b []byte, cfg Config) []layer {
 			l.id = fmt.Sprintf("index:%d", idx)
 		}
 		ids[l.id]++
-		if v, ok := number(stats, "Time Active (sec)"); ok && v > 0 && v <= 5 {
-			l.seconds = v
+		active, valid := number(stats, "Time Active (sec)")
+		if valid && active > 0 && active <= 5 {
+			l.seconds = active
 		} else {
 			l.seconds = 1
 		}
@@ -124,6 +127,7 @@ func parseTrace(b []byte, cfg Config) []layer {
 			}
 		}
 		inter := obj(stats, "Frame-On-Glass Interval Stats")
+		l.hud, l.cpu = hudStats(presented, inter, active)
 		if integer(inter, "Count") > 0 {
 			if frame, valid := number(inter, "Average (ms)"); valid {
 				l.frame = frame
@@ -314,6 +318,14 @@ func (s *selector) result(ctx context.Context, now time.Time, cfg Config) (field
 		f["selection"] = "heuristic"
 	} else {
 		f["selection"] = "pid"
+	}
+	// Duration of the continuously observed layer; not process uptime.
+	f["runtime_seconds"] = max(int64(0), int64(best.last.Sub(best.first)/time.Second))
+	if best.cpu > 0 {
+		f["cpu_ms"] = best.cpu
+	}
+	if len(best.hud) > 0 {
+		f["hud"] = best.hud
 	}
 	if best.hasGPU {
 		f["gpu_ms"] = round(best.gpu)
