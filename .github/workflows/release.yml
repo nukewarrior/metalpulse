@@ -2,16 +2,23 @@ name: Signed Apple Silicon release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'New version tag (for example v0.1.0-rc.1)'
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: publish-${{ github.ref }}
+  group: publish-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   verify:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/master'
     uses: ./.github/workflows/ci.yml
   publish:
     needs: verify
@@ -21,6 +28,7 @@ jobs:
     permissions:
       contents: write
     env:
+      RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
       METALPULSE_PUBLIC_KEY: ${{ vars.METALPULSE_PUBLIC_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,10 +43,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$(uname -m)" = arm64
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          [[ "$RELEASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
           [[ "$METALPULSE_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]
           go mod verify
-          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME -X main.releaseRepo=$GITHUB_REPOSITORY -X main.releasePublicKey=$METALPULSE_PUBLIC_KEY" -o metalpulse-darwin-arm64 ./cmd/metalpulse
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$RELEASE_VERSION -X main.releaseRepo=$GITHUB_REPOSITORY -X main.releasePublicKey=$METALPULSE_PUBLIC_KEY" -o metalpulse-darwin-arm64 ./cmd/metalpulse
           codesign --verify --strict ./metalpulse-darwin-arm64
           bash .github/workflows/smoke.sh ./metalpulse-darwin-arm64
           go build -trimpath -o "$RUNNER_TEMP/metalpulse-sign" ./cmd/metalpulse-sign
@@ -48,16 +56,30 @@ jobs:
           METALPULSE_SIGNING_SEED: ${{ secrets.METALPULSE_SIGNING_SEED }}
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/metalpulse-sign"
+          "$RUNNER_TEMP/metalpulse-sign" -version "$RELEASE_VERSION"
       - name: Publish via GitHub Releases only after verification
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/metalpulse-sign" -verify metalpulse-release.json
+          "$RUNNER_TEMP/metalpulse-sign" -verify metalpulse-release.json -version "$RELEASE_VERSION"
           zip -q -X metalpulse-darwin-arm64.zip metalpulse-darwin-arm64
           shasum -a 256 metalpulse-darwin-arm64 metalpulse-darwin-arm64.zip metalpulse-release.json > SHA256SUMS
           flags=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); else flags+=(--latest); fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "MetalPulse $GITHUB_REF_NAME" "${flags[@]}" metalpulse-darwin-arm64 metalpulse-darwin-arm64.zip metalpulse-release.json SHA256SUMS
+          if [[ "$RELEASE_VERSION" == *-* ]]; then flags+=(--prerelease); else flags+=(--latest); fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if git ls-remote --exit-code origin "refs/tags/$RELEASE_VERSION" >/dev/null; then
+              echo 'The requested tag already exists.' >&2
+              exit 1
+            else
+              test "$?" -eq 2
+            fi
+            flags+=(--target "$GITHUB_SHA")
+          else
+            flags+=(--verify-tag)
+          fi
+          if [[ "$RELEASE_VERSION" == *-* ]]; then
+            flags+=(--notes 'Signed preview for macOS 27 / Apple Silicon. Cloud CI passed; M5 CrossOver/D3DMetal/DXMT and LX04 hardware validation are pending. The binary is ad-hoc code signed, not Apple-notarized. Use the verified ZIP and see docs/release.md for update trust verification.')
+          fi
+          gh release create "$RELEASE_VERSION" --generate-notes --title "MetalPulse $RELEASE_VERSION" "${flags[@]}" metalpulse-darwin-arm64 metalpulse-darwin-arm64.zip metalpulse-release.json SHA256SUMS

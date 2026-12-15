@@ -32,6 +32,8 @@ CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o bin/metalpulse-darw
 3. 配置默认分支和 `v*` 标签保护，不允许未审查的标签/工作流使用密钥，开启 Actions 并允许发布作业的 `contents: write` 权限。面向用户的更新仓库和下载资产必须公开可读；私有测试不应把 GitHub 令牌植入程序。
 4. 待 CI 与实机验收通过后，从已审查提交创建并推送版本标签，例 `v0.1.0-rc.1`（预览）或 `v0.1.0`（稳定）。`release.yml` 首先调用 CI，之后在受保护环境中重新构建、检查目标架构和 macOS 代码签名、执行 demo 烟测、以密钥签名、独立验签，最后创建 GitHub Release 并自动生成说明。任一步失败均不会进入后续发布步骤。发布中断先检查是否有未完成的草稿和已上传资产，不覆盖已公开版本。标签需要 SemVer 三段式，可有预发布后缀，不接受构建元数据。
 
+也可以在 **Actions → Signed Apple Silicon release → Run workflow** 选择默认分支 `master`，填写尚不存在的版本标签。此入口同样要求 CI、发布环境审批和签名验证全部通过，再针对该次工作流的确切提交创建标签和 Release。仅使用已审查的默认分支；使用此入口时，`release` 环境还需允许 `master` 分支。
+
 ### 发行物
 
 | 名称 | 用途 |
